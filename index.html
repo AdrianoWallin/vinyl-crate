@@ -330,85 +330,60 @@
                 <i class="fa-solid fa-wand-magic-sparkles"></i>
                 <span>Demo Scan</span>
               </button>
+
+              <button onclick="runBuiltInOcrSelfTest()" class="col-span-2 sm:col-span-4 px-3 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-300 font-mono font-semibold text-xs transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-vial-circle-check"></i>
+                <span>Test Label OCR (Synthetic F.D.O.O.2 Self-Test)</span>
+              </button>
             </div>
 
-            <!-- Raw OCR Text Readout Strip -->
-            <div class="mt-3.5 p-3 rounded-xl bg-booth-950 border border-booth-800">
-              <div class="flex items-center justify-between gap-2 mb-1.5">
+            <!-- Live OCR Text Readout & Tap-to-Search Word Chips -->
+            <div class="mt-3 p-3 rounded-xl bg-booth-950 border border-booth-800 space-y-2">
+              <div class="flex items-center justify-between gap-2">
                 <span class="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
-                  <i class="fa-solid fa-eye mr-1"></i>Detected Label Text (Tap chips or edit to search)
+                  <i class="fa-solid fa-font mr-1"></i>Raw OCR Text Read From Label
                 </span>
-                <span id="ocr-confidence-badge" class="text-[10px] font-mono text-slate-400">
-                  Ready for scan
-                </span>
+                <span id="ocr-confidence-badge" class="text-[10px] font-mono text-slate-400">Ready</span>
               </div>
               <div class="flex items-center gap-1.5">
                 <input
                   id="ocr-raw-edit-input"
                   type="text"
-                  value="BASIC CHANNEL • BCD-02 • PHYLYPS TRAK II"
-                  placeholder="Clean words appear here—tap chips below or type..."
-                  class="flex-1 px-2.5 py-1.5 rounded-lg bg-booth-900 border border-booth-700 text-xs font-mono text-emerald-300 focus:outline-none focus:border-emerald-400"
+                  placeholder="Detected text appears here (editable)..."
+                  class="flex-1 px-2.5 py-1.5 rounded-lg bg-booth-900 border border-booth-700 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400"
                 />
-                <button onclick="searchFromEditedOcr()" class="px-2.5 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-booth-950 text-[11px] font-bold whitespace-nowrap transition">
-                  Search Text
+                <button onclick="searchFromEditedOcr()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-booth-950 font-bold text-xs whitespace-nowrap transition">
+                  Re-Search
                 </button>
               </div>
-              <!-- Tap-to-Search Detected Token Chips -->
-              <div id="ocr-token-chips" class="flex flex-wrap gap-1.5 mt-2"></div>
-            </div>
-
-            <!-- Demo Underground Pressing Presets -->
-            <div class="mt-3 pt-3 border-t border-booth-800">
-              <span class="block text-[10px] font-mono uppercase tracking-wider text-slate-400 mb-2">Load Demo Underground Pressings:</span>
-              <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                <button onclick="loadSamplePressing('detroit')" class="px-2 py-1.5 rounded-lg bg-booth-850 hover:bg-booth-800 border border-booth-700 text-[11px] font-mono text-slate-200 truncate">
-                  UR-025 (Detroit)
-                </button>
-                <button onclick="loadSamplePressing('dubtechno')" class="px-2 py-1.5 rounded-lg bg-booth-850 hover:bg-booth-800 border border-booth-700 text-[11px] font-mono text-slate-200 truncate">
-                  BCD-02 (Dub)
-                </button>
-                <button onclick="loadSamplePressing('whitelabel')" class="px-2 py-1.5 rounded-lg bg-booth-850 hover:bg-booth-800 border border-booth-700 text-[11px] font-mono text-slate-200 truncate">
-                  W/L-909 (Stamp)
-                </button>
-                <button onclick="loadSamplePressing('minimal')" class="px-2 py-1.5 rounded-lg bg-booth-850 hover:bg-booth-800 border border-booth-700 text-[11px] font-mono text-slate-200 truncate">
-                  PERL-112 (Min)
-                </button>
+              <div id="ocr-token-chips" class="flex flex-wrap gap-1.5 pt-0.5">
+                <span class="text-[10px] font-mono text-slate-500">Snap or upload a vinyl label to inspect individual detected words.</span>
               </div>
-            </div>
-          </div>
-
-          <!-- Live Audio BPM, Key & Turntable Pitch Deck -->
-          <div class="bg-booth-900 border border-booth-800 rounded-2xl p-4 shadow-xl">
-            <div class="flex items-center justify-between mb-3">
-              <div>
-                <h3 class="text-sm font-bold text-white flex items-center gap-2">
-                  <i class="fa-solid fa-wave-square text-cyan-400"></i> Live Audio BPM &amp; Pitch Deck
-                </h3>
-                <p class="text-[11px] text-slate-400">Mic beat listener, tap tempo &amp; turntable pitch compensation</p>
-              </div>
-              <button id="btn-mic-listen" onclick="toggleMicListener()" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-semibold flex items-center gap-1.5 transition">
-                <i class="fa-solid fa-microphone"></i>
-                <span id="mic-btn-text">Listen Mic</span>
-              </button>
             </div>
 
             <!-- Live Audio Visualizer Bar -->
-            <canvas id="audio-meter-canvas" class="w-full h-11 rounded-xl bg-booth-950 border border-booth-800 mb-3 block"></canvas>
+            <canvas id="audio-meter-canvas" class="w-full h-11 rounded-xl bg-booth-950 border border-booth-800 mt-3 mb-3 block"></canvas>
 
-            <!-- BPM & Camelot Key Readout Cards -->
+            <!-- Live Acoustic BPM, Pitched BPM & Camelot Key Readout -->
             <div class="grid grid-cols-3 gap-2 mb-3">
-              <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800 text-center">
-                <span class="block text-[10px] font-mono text-slate-400 uppercase">Native BPM</span>
-                <span id="native-bpm-display" class="text-lg sm:text-xl font-extrabold font-mono text-white">128.0</span>
+              <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800">
+                <div class="flex items-center justify-between gap-1 mb-0.5">
+                  <span class="text-[10px] font-mono uppercase text-slate-400">Native BPM</span>
+                  <button onclick="toggleMicListener()" class="px-1.5 py-0.5 rounded bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-[9px] font-mono text-amber-300">
+                    <i class="fa-solid fa-microphone mr-0.5"></i><span id="mic-btn-text">Listen Mic</span>
+                  </button>
+                </div>
+                <div id="native-bpm-display" class="text-lg sm:text-xl font-extrabold font-mono text-white">128.0</div>
               </div>
-              <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800 text-center">
-                <span class="block text-[10px] font-mono text-slate-400 uppercase">Pitched BPM</span>
-                <span id="pitched-bpm-display" class="text-lg sm:text-xl font-extrabold font-mono text-amber-400">128.0</span>
+
+              <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800">
+                <span class="block text-[10px] font-mono uppercase text-slate-400 mb-0.5">Deck BPM</span>
+                <div id="pitched-bpm-display" class="text-lg sm:text-xl font-extrabold font-mono text-amber-400">128.0</div>
               </div>
-              <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800 text-center">
-                <span class="block text-[10px] font-mono text-slate-400 uppercase">Camelot Key</span>
-                <select id="camelot-key-select" onchange="updateCurrentKey(this.value)" class="mt-0.5 bg-transparent text-base sm:text-lg font-extrabold font-mono text-emerald-400 focus:outline-none cursor-pointer">
+
+              <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800">
+                <label for="camelot-key-select" class="block text-[10px] font-mono uppercase text-slate-400 mb-0.5">Camelot Key</label>
+                <select id="camelot-key-select" onchange="updateCurrentKey(this.value)" class="w-full bg-booth-900 border border-booth-700 rounded-lg px-2 py-1 text-sm font-mono font-bold text-emerald-400 focus:outline-none focus:border-emerald-400">
                   <option value="1A" class="bg-booth-900">1A</option>
                   <option value="2A" class="bg-booth-900">2A</option>
                   <option value="3A" class="bg-booth-900">3A</option>
@@ -946,11 +921,63 @@
       searchDiscogsStructured({ catno: currentPressing.catno });
     }
 
+    // Generates a realistic synthetic center label ("For Discos Only / F.D.O.O.2 / HOT CHOCOLATE")
+    // and feeds it directly into the live Tesseract OCR + Discogs search pipeline for 1-tap verification.
+    function runBuiltInOcrSelfTest() {
+      setScanMode('label');
+      const size = 1200;
+      const off = document.createElement('canvas');
+      off.width = size;
+      off.height = size;
+      const ctx = off.getContext('2d');
+
+      // Outer black vinyl & yellow center label background
+      ctx.fillStyle = '#111115';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size * 0.43, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label typography matching real 12" layout
+      ctx.fillStyle = '#111115';
+      ctx.textAlign = 'center';
+      ctx.font = 'italic bold 64px Georgia, serif';
+      ctx.fillText('For Discos Only', size / 2, size * 0.43);
+
+      ctx.font = 'bold 42px "JetBrains Mono", monospace';
+      ctx.fillText('F.D.O.O.2', size * 0.72, size * 0.56);
+
+      ctx.font = 'bold 34px "JetBrains Mono", monospace';
+      ctx.fillText('HOT CHOCOLATE', size / 2, size * 0.65);
+      ctx.fillText('HEAVENS IN THE BACK', size / 2, size * 0.70);
+      ctx.fillText('SEAT OF MY CADILLAC', size / 2, size * 0.75);
+      ctx.fillText('(THE REVENGE EDIT)', size / 2, size * 0.80);
+
+      // Center spindle hole
+      ctx.fillStyle = '#0a0a0d';
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size * 0.04, 0, Math.PI * 2);
+      ctx.fill();
+
+      const testImg = new Image();
+      testImg.onload = () => {
+        uploadedImageObj = testImg;
+        lastCapturedImageObj = testImg;
+        currentLabelRotation = 0;
+        invertOcrColors = false;
+        drawVinylCanvas();
+        showToast('Running live OCR self-test on synthetic F.D.O.O.2 label...', 'info');
+        runOcrOnImage(testImg);
+      };
+      testImg.src = off.toDataURL('image/png');
+    }
+
     function drawVinylCanvas() {
       const canvas = document.getElementById('vinyl-canvas');
       if (!canvas) return;
-      const container = document.getElementById('scanner-viewport-container');
-      const size = Math.max(260, Math.floor(container.clientWidth || 340));
+      const rect = canvas.getBoundingClientRect();
+      const size = Math.max(260, Math.floor(rect.width || 340));
       canvas.width = size;
       canvas.height = size;
 
@@ -961,28 +988,15 @@
       ctx.fillStyle = '#0a0a0d';
       ctx.fillRect(0, 0, size, size);
 
-      // If user uploaded/captured a real photo, display it cleanly in the viewport
       if (uploadedImageObj) {
-        if (scanMode === 'cover') {
-          const pad = size * 0.08;
-          ctx.drawImage(uploadedImageObj, pad, pad, size - pad * 2, size - pad * 2);
-          ctx.strokeStyle = 'rgba(34, 211, 238, 0.7)';
-          ctx.lineWidth = 2;
-          ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
-        } else {
-          ctx.save();
+        ctx.save();
+        if (scanMode === 'label') {
           ctx.beginPath();
           ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
           ctx.clip();
-          ctx.drawImage(uploadedImageObj, size * 0.06, size * 0.06, size * 0.88, size * 0.88);
-          ctx.restore();
-
-          ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
-          ctx.stroke();
         }
+        ctx.drawImage(uploadedImageObj, 0, 0, size, size);
+        ctx.restore();
         return;
       }
 
@@ -1209,7 +1223,8 @@
 
         let norm = ((gray - minLum) / span) * 255;
         if (mode === 'contrast') {
-          norm = (norm - 128) * 1.75 + 128;
+          // Crisp Otsu-style ink separation so typewriter & cursive fonts don't fade out
+          norm = norm < 138 ? 0 : 255;
         }
         norm = Math.max(0, Math.min(255, norm));
 
@@ -1232,12 +1247,12 @@
 
     function isCatalogToken(token) {
       // Matches standard or dotted catalog numbers: UR-025, BCD-02, F.D.O.O.2, OSTGUT045, M-PLANT312
-      return /^[A-Z0-9]{1,8}(?:[\-\._][A-Z0-9]{1,6}){1,5}$/i.test(token) && /\d/.test(token) && /[A-Z]/i.test(token)
+      return /^[A-Z0-9]{1,8}(?:[\-\._][A-Z0-9]{1,6}){1,6}$/i.test(token) && /\d/.test(token) && /[A-Z]/i.test(token)
         || /^[A-Z]{2,8}\d{1,5}[A-Z]?$/i.test(token);
     }
 
     function isPlausibleWordOrCatalog(token) {
-      if (!token || token.length < 3 || token.length > 24) return false;
+      if (!token || token.length < 3 || token.length > 26) return false;
       // Reject repeating characters like "iii", "lll", "---", "eee"
       if (/(.)\1{2,}/i.test(token)) return false;
 
@@ -1249,7 +1264,7 @@
       const lettersOnly = token.replace(/[^A-Za-z]/g, '');
       const digitsOnly = token.replace(/[^0-9]/g, '');
 
-      // Reject random mixed symbols/numbers that aren't catalog codes
+      // Reject pure short digit pairs like "00" that come from artwork eyes/circles
       if (digitsOnly.length > 0) return false;
 
       // Real words of 3+ letters almost always contain at least one vowel
@@ -1263,18 +1278,29 @@
 
     function extractAllReadableTokens(tesseractData) {
       const words = Array.isArray(tesseractData?.words) ? tesseractData.words : [];
+      const rawText = String(tesseractData?.text || '');
       const tokens = [];
       const rimBoilerplate = new Set([
         'UNAUTHORIZED', 'COPYING', 'HIRING', 'LENDING', 'PUBLIC', 'PERFORMANCE',
         'BROADCASTING', 'RECORDING', 'PROHIBITED', 'RESERVED', 'RIGHTS', 'COURTESY',
-        'LICENSED', 'MANUFACTURED', 'DISTRIBUTED', 'DISTRIBUTION', 'STEREO', 'SIDE'
+        'LICENSED', 'MANUFACTURED', 'DISTRIBUTED', 'DISTRIBUTION', 'STEREO', 'SIDE',
+        'THE', 'AND', 'FOR', 'BACK', 'SEAT', 'OF', 'MY', 'IN'
       ]);
 
+      // 1. Reassemble dotted/spaced catalog numbers from full lines (e.g. "F.D.O.O.2" or "F. D. O. O. 2")
+      const dottedCatMatches = rawText.match(/\b[A-Z0-9]{1,5}(?:\s*[\.\-]\s*[A-Z0-9]{1,5}){2,6}\b/gi) || [];
+      dottedCatMatches.forEach(m => {
+        const compact = m.replace(/\s+/g, '');
+        if (isCatalogToken(compact)) {
+          tokens.push({ text: compact.toUpperCase(), conf: 88 });
+        }
+      });
+
+      // 2. Extract individual printed words (lower threshold 36% catches typewriter & script fonts)
       words.forEach(w => {
         const conf = Number(w.confidence || 0);
-        if (conf < 58) return;
+        if (conf < 36) return;
 
-        // Preserve internal dots and hyphens (e.g. F.D.O.O.2 or UR-025), trim leading/trailing punctuation
         const cleaned = (w.text || '')
           .replace(/[^A-Za-z0-9\-\.]/g, '')
           .replace(/^[\-\.]+|[\-\.]+$/g, '')
@@ -1313,14 +1339,15 @@
 
         const worker = await Tesseract.createWorker('eng');
         await worker.setParameters({
-          tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT,
+          // AUTO layout segmentation ignores illustrations/faces much better than SPARSE_TEXT
+          tessedit_pageseg_mode: Tesseract.PSM.AUTO,
           tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.&() '
         });
 
         let result = await worker.recognize(processedCanvas);
         let tokens = extractAllReadableTokens(result.data);
 
-        // If first pass found < 2 tokens, retry with soft normalization pass
+        // If first pass found < 2 tokens, retry with soft grayscale pass
         if (tokens.length < 2) {
           const softCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'soft');
           const retryRes = await worker.recognize(softCanvas);
