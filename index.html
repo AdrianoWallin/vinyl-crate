@@ -1,4 +1,559 @@
-<!-- ... existing code ... -->
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>GrooveVault — Underground Vinyl DJ Recognition & Crate Studio</title>
+
+  <!-- iOS Home Screen Web App (PWA) Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="GrooveVault" />
+  <meta name="theme-color" content="#0a0a0d" />
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230a0a0d'/%3E%3Ccircle cx='90' cy='90' r='70' fill='%2318181f' stroke='%23f59e0b' stroke-width='4'/%3E%3Ccircle cx='90' cy='90' r='52' fill='none' stroke='%232e2e3a' stroke-width='2'/%3E%3Ccircle cx='90' cy='90' r='26' fill='%23f59e0b'/%3E%3Ccircle cx='90' cy='90' r='6' fill='%230a0a0d'/%3E%3C/svg%3E" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Tesseract.js v5 for Real On-Device Optical Character Recognition (OCR) -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            booth: {
+              950: '#0a0a0d',
+              900: '#111116',
+              850: '#18181f',
+              800: '#20202a',
+              700: '#2e2e3a',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      background-color: #0a0a0d;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    /* Custom subtle scrollbars for dark booth UI */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111116;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2e2e3a;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #f59e0b;
+    }
+
+    /* Scan line animation during active optical analysis */
+    @keyframes scanSweep {
+      0% { top: 8%; opacity: 0.2; }
+      50% { top: 88%; opacity: 0.95; }
+      100% { top: 8%; opacity: 0.2; }
+    }
+    .scan-laser {
+      animation: scanSweep 2.1s ease-in-out infinite;
+    }
+
+    /* Custom range slider for turntable pitch fader */
+    input[type="range"].pitch-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: transparent;
+      cursor: pointer;
+    }
+    input[type="range"].pitch-slider::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: #20202a;
+      border: 1px solid #2e2e3a;
+    }
+    input[type="range"].pitch-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 6px;
+      background: #f59e0b;
+      border: 2px solid #0a0a0d;
+      margin-top: -7px;
+      box-shadow: 0 0 10px rgba(245, 158, 11, 0.55);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-amber-500/30 selection:text-amber-200">
+
+  <!-- Top Navigation Header -->
+  <header class="sticky top-0 z-40 bg-booth-950/90 backdrop-blur-md border-b border-booth-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 flex items-center justify-center shadow-lg shadow-amber-500/20">
+          <i class="fa-solid fa-record-vinyl text-booth-950 text-lg animate-spin" style="animation-duration: 9s;"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-bold tracking-tight text-base sm:text-lg text-white">GROOVEVAULT</h1>
+            <span class="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-400 border border-amber-500/30">Live OCR + Discogs</span>
+          </div>
+          <p class="text-[11px] text-slate-400 hidden sm:block">Underground Electronic Label Recognition, Groove Mapping &amp; DJ Crate Engine</p>
+        </div>
+      </div>
+
+      <!-- Primary Navigation & Discogs Token Button -->
+      <div class="flex flex-wrap items-center gap-2">
+        <nav class="flex items-center gap-1.5 bg-booth-900 p-1 rounded-xl border border-booth-800">
+          <button id="tab-scanner" onclick="switchView('scanner')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-booth-950 font-semibold shadow-sm flex items-center gap-1.5">
+            <i class="fa-solid fa-camera"></i>
+            <span>Scanner</span>
+          </button>
+          <button id="tab-crate" onclick="switchView('crate')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-booth-800 flex items-center gap-1.5">
+            <i class="fa-solid fa-compact-disc"></i>
+            <span>DJ Crate</span>
+            <span id="crate-count-badge" class="ml-0.5 px-1.5 py-0.2 rounded-full text-[11px] font-mono bg-booth-800 text-amber-400 border border-booth-700">6</span>
+          </button>
+        </nav>
+
+        <button id="token-status-btn" onclick="toggleTokenDrawer()" class="px-3 py-2 rounded-xl bg-booth-900 hover:bg-booth-800 border border-booth-700 text-xs font-mono text-slate-200 transition flex items-center gap-1.5">
+          <span id="token-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span id="token-btn-label">Discogs Token</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Discogs Personal Access Token Drawer -->
+    <div id="discogs-token-drawer" class="hidden border-t border-booth-800 bg-booth-900/95">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="text-xs text-slate-300 space-y-0.5">
+          <p class="font-semibold text-white flex items-center gap-1.5">
+            <i class="fa-solid fa-key text-amber-400"></i> Discogs Personal Access Token
+          </p>
+          <p class="text-[11px] text-slate-400">
+            Required for live catalog searches, tracklists &amp; collection sync. Get a free token at <span class="font-mono text-amber-300">discogs.com/settings/developers</span>. Stored locally on your iPhone.
+          </p>
+        </div>
+        <div class="flex items-center gap-2 w-full sm:w-auto">
+          <input type="password" id="discogs-token-input" placeholder="Paste Discogs token..." class="flex-1 sm:w-64 bg-booth-950 border border-booth-700 rounded-xl px-3 py-2 text-xs font-mono text-white focus:outline-none focus:border-amber-500" />
+          <button onclick="saveDiscogsToken()" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-booth-950 font-semibold text-xs transition whitespace-nowrap">
+            Save Token
+          </button>
+          <button onclick="clearDiscogsToken()" class="px-2.5 py-2 rounded-xl bg-booth-800 hover:bg-red-950/60 text-slate-400 hover:text-red-300 border border-booth-700 text-xs transition" title="Clear Saved Token">
+            <i class="fa-solid fa-trash-can"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Notification Banner -->
+  <div id="toast-banner" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 transform translate-y-24 opacity-0 transition-all duration-300 pointer-events-none">
+    <div class="bg-booth-850 border border-amber-500/40 text-slate-100 px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 max-w-md mx-auto sm:mx-0">
+      <i id="toast-icon" class="fa-solid fa-circle-check text-amber-400 text-base shrink-0"></i>
+      <span id="toast-message" class="text-xs sm:text-sm font-medium leading-snug">Action completed</span>
+    </div>
+  </div>
+
+  <!-- MAIN CONTENT CONTAINER -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5">
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 1: VINYL SCANNER, LIVE OCR, DISCOGS SEARCH & AUDIO BPM STUDIO    -->
+    <!-- ===================================================================== -->
+    <section id="view-scanner" class="space-y-5">
+
+      <!-- Quick Manual Catalog # / Matrix / Artist Search Bar -->
+      <div class="bg-booth-900 border border-booth-700 rounded-2xl p-4 shadow-xl">
+        <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+          <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-amber-400 text-xs"></i>
+            <input
+              type="text"
+              id="manual-discogs-query"
+              onkeydown="if(event.key==='Enter') searchDiscogsManual()"
+              placeholder="Enter Catalog #, Label, Artist, or Matrix (e.g. OSTGUT045, M-PLANT 312, Basic Channel)..."
+              class="w-full bg-booth-950 border border-booth-700 rounded-xl pl-9 pr-3 py-2.5 text-xs sm:text-sm font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-500"
+            />
+          </div>
+          <button onclick="searchDiscogsManual()" id="manual-search-btn" class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-booth-950 font-semibold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20">
+            <i class="fa-solid fa-database"></i>
+            <span>Search Discogs Vinyl</span>
+          </button>
+        </div>
+        <div class="mt-2.5 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
+          <span class="font-mono text-slate-500">Quick test:</span>
+          <button onclick="quickSearchPreset('BASIC-01')" class="px-2 py-0.5 rounded-md bg-booth-850 hover:bg-booth-800 border border-booth-700 font-mono text-amber-300">BASIC-01</button>
+          <button onclick="quickSearchPreset('OSTGUTCD05')" class="px-2 py-0.5 rounded-md bg-booth-850 hover:bg-booth-800 border border-booth-700 font-mono text-amber-300">OSTGUTCD05</button>
+          <button onclick="quickSearchPreset('M-PLANT 301')" class="px-2 py-0.5 rounded-md bg-booth-850 hover:bg-booth-800 border border-booth-700 font-mono text-amber-300">M-PLANT 301</button>
+          <button onclick="quickSearchPreset('PERL-112')" class="px-2 py-0.5 rounded-md bg-booth-850 hover:bg-booth-800 border border-booth-700 font-mono text-amber-300">PERL-112</button>
+        </div>
+      </div>
+
+      <!-- Top Grid: Optical Vinyl Scanner (Left) + Discogs Results & Tracklist (Right) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+
+        <!-- LEFT COLUMN: Optical Vinyl & Label Scanner + Real Tesseract OCR -->
+        <div class="lg:col-span-6 bg-booth-900 border border-booth-800 rounded-2xl p-4 sm:p-5 flex flex-col justify-between shadow-xl">
+          <div>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                  <i class="fa-solid fa-crosshairs text-amber-400"></i> Center-Label Camera &amp; OCR
+                </h2>
+                <p class="text-xs text-slate-400">Align center label inside the amber ring, snap, and read catalog text</p>
+              </div>
+              <span id="ocr-status-badge" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-booth-850 border border-booth-700 text-emerald-400">
+                <i class="fa-solid fa-microchip mr-1"></i>OCR READY
+              </span>
+            </div>
+
+            <!-- Interactive Vinyl / Camera Stage -->
+            <div id="scanner-viewport-container" class="relative w-full aspect-square max-h-[380px] mx-auto rounded-2xl bg-booth-950 border border-booth-700 overflow-hidden flex items-center justify-center shadow-inner">
+              <!-- Live Camera Video Stream (Hidden until user opens camera) -->
+              <video id="camera-stream" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
+
+              <!-- Rendered Platter & Groove Break Canvas -->
+              <canvas id="vinyl-canvas" class="w-full h-full block"></canvas>
+
+              <!-- Center Label Reticle Guide Overlay (Visible when camera is active) -->
+              <div id="camera-reticle" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
+                <div class="w-48 h-48 sm:w-56 sm:h-56 rounded-full border-2 border-dashed border-amber-400 shadow-[0_0_0_9999px_rgba(10,10,13,0.48)] flex items-center justify-center">
+                  <div class="w-3 h-3 rounded-full bg-amber-400/90"></div>
+                </div>
+                <span class="absolute bottom-3 px-3 py-1 rounded-full bg-booth-950/90 border border-amber-500/40 text-[11px] font-mono text-amber-300">
+                  Fill dashed circle with vinyl center label
+                </span>
+              </div>
+
+              <!-- Animated Laser Sweep Line -->
+              <div id="scan-laser-line" class="hidden scan-laser absolute left-4 right-4 h-0.5 bg-gradient-to-r from-transparent via-amber-400 to-transparent shadow-[0_0_12px_#f59e0b] pointer-events-none"></div>
+
+              <!-- OCR Progress Overlay -->
+              <div id="ocr-progress-overlay" class="hidden absolute inset-0 bg-booth-950/85 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+                <i class="fa-solid fa-circle-notch fa-spin text-amber-400 text-2xl mb-3"></i>
+                <p id="ocr-progress-title" class="text-xs sm:text-sm font-semibold text-white">Running Optical Character Recognition...</p>
+                <p id="ocr-progress-sub" class="text-[11px] font-mono text-slate-400 mt-1">Enhancing contrast &amp; unwrapping label text</p>
+                <div class="w-48 h-1.5 bg-booth-800 rounded-full overflow-hidden mt-3">
+                  <div id="ocr-progress-bar" class="h-full bg-amber-400 transition-all duration-200" style="width: 15%"></div>
+                </div>
+              </div>
+
+              <!-- Groove Overlay Toggle Pill -->
+              <button id="toggle-grooves-btn" onclick="toggleGrooveOverlay()" class="absolute top-3 left-3 px-2.5 py-1.5 rounded-xl bg-booth-950/85 hover:bg-booth-850 border border-booth-700 text-[11px] font-mono text-amber-300 backdrop-blur-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-ring"></i>
+                <span id="groove-btn-label">Groove Rings: ON</span>
+              </button>
+
+              <!-- Side A/B Flip Toggle -->
+              <button onclick="flipRecordSide()" class="absolute top-3 right-3 px-2.5 py-1.5 rounded-xl bg-booth-950/85 hover:bg-booth-850 border border-booth-700 text-[11px] font-mono text-slate-200 backdrop-blur-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-repeat text-amber-400"></i>
+                <span id="side-badge-label">SIDE A</span>
+              </button>
+            </div>
+
+            <!-- Live Camera & Image Upload Controls -->
+            <div class="mt-3.5 grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button id="btn-start-camera" onclick="toggleCamera()" class="px-3 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-booth-950 font-semibold text-xs transition flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/20">
+                <i class="fa-solid fa-video"></i>
+                <span id="camera-btn-text">Open Camera</span>
+              </button>
+
+              <button id="btn-snap-ocr" onclick="captureCameraFrameAndOCR()" class="hidden px-3 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-booth-950 font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-500/20">
+                <i class="fa-solid fa-camera-retro"></i>
+                <span>Snap &amp; Read</span>
+              </button>
+
+              <label class="px-3 py-2.5 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-slate-200 font-medium text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-upload text-amber-400"></i>
+                <span>Upload Label</span>
+                <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
+              </label>
+
+              <button onclick="triggerOpticalScan()" class="col-span-2 sm:col-span-1 px-3 py-2.5 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-amber-300 font-medium text-xs transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Demo Scan</span>
+              </button>
+            </div>
+
+            <!-- Demo Underground Pressings Preset Selector -->
+            <div class="mt-3.5 pt-3 border-t border-booth-800">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-slate-400">Test Sample Pressings (Offline Demo)</span>
+                <span class="text-[11px] text-slate-500">Tap to simulate</span>
+              </div>
+              <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                <button onclick="loadSamplePressing('detroit')" class="sample-btn px-2.5 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-amber-500/50 text-left transition">
+                  <div class="text-[11px] font-mono font-bold text-amber-400">UR-042</div>
+                  <div class="text-[11px] text-slate-300 truncate">Detroit Electro</div>
+                </button>
+                <button onclick="loadSamplePressing('dubtechno')" class="sample-btn px-2.5 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-left transition">
+                  <div class="text-[11px] font-mono font-bold text-cyan-400">BC-109</div>
+                  <div class="text-[11px] text-slate-300 truncate">Berlin Dub Tech</div>
+                </button>
+                <button onclick="loadSamplePressing('whitelabel')" class="sample-btn px-2.5 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-left transition">
+                  <div class="text-[11px] font-mono font-bold text-emerald-400">W/L-909</div>
+                  <div class="text-[11px] text-slate-300 truncate">Stamped White Lbl</div>
+                </button>
+                <button onclick="loadSamplePressing('minimal')" class="sample-btn px-2.5 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-left transition">
+                  <div class="text-[11px] font-mono font-bold text-purple-400">PERL-112</div>
+                  <div class="text-[11px] text-slate-300 truncate">Minimal / Micro</div>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Raw OCR Readout Strip (Shows exact text read + editable re-search) -->
+          <div class="mt-3.5 bg-booth-950 border border-booth-800 rounded-xl p-3">
+            <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1.5">
+              <span>RAW OCR TEXT READ FROM LABEL</span>
+              <span id="ocr-confidence-text" class="text-emerald-400">READY</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <input
+                type="text"
+                id="ocr-unwrap-output"
+                value="UNDERGROUND RESISTANCE // UR-042 // SIDE A // 33 1/3 RPM"
+                onkeydown="if(event.key==='Enter') searchFromOcrBox()"
+                class="flex-1 bg-booth-900 border border-booth-700 rounded-lg px-2.5 py-1.5 font-mono text-xs text-amber-300 focus:outline-none focus:border-amber-500"
+              />
+              <button onclick="searchFromOcrBox()" class="px-2.5 py-1.5 rounded-lg bg-booth-800 hover:bg-booth-700 border border-booth-600 text-[11px] font-mono text-white transition whitespace-nowrap">
+                Re-Search
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: Label Crop Preview, Discogs Matches & Tracklist -->
+        <div class="lg:col-span-6 flex flex-col gap-5">
+
+          <!-- Live Discogs Matches + Cropped Label Preview Card -->
+          <div id="discogs-results-card" class="hidden bg-booth-900 border border-amber-500/40 rounded-2xl p-4 sm:p-5 shadow-xl">
+            <div class="flex flex-col sm:flex-row gap-3.5">
+              <!-- Cropped Label Preview with 90-degree Rotation -->
+              <div id="label-preview-box" class="hidden shrink-0 flex flex-col items-center gap-1.5">
+                <div class="w-24 h-24 rounded-full overflow-hidden border-2 border-amber-500/60 bg-booth-950 shadow-inner">
+                  <img id="cropped-label-preview" alt="Cropped center label" class="w-full h-full object-cover" />
+                </div>
+                <button onclick="rotateCapturedLabelAndReOCR()" id="rotate-ocr-btn" class="px-2.5 py-1 rounded-lg bg-booth-850 hover:bg-booth-800 border border-booth-700 text-[10px] font-mono text-amber-300 transition flex items-center gap-1">
+                  <i class="fa-solid fa-rotate-right"></i> Rotate 90°
+                </button>
+              </div>
+
+              <!-- Discogs Search Results List -->
+              <div class="flex-1 min-w-0">
+                <div class="flex items-center justify-between mb-2">
+                  <h3 class="text-xs font-mono uppercase tracking-wider text-amber-400 flex items-center gap-1.5">
+                    <i class="fa-solid fa-list-check"></i> Discogs Matches (<span id="discogs-results-count">0</span>)
+                  </h3>
+                  <button onclick="document.getElementById('discogs-results-card').classList.add('hidden')" class="text-xs text-slate-400 hover:text-white">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+                <div id="discogs-results-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Identified Pressing & Tracklist Card -->
+          <div class="bg-booth-900 border border-booth-800 rounded-2xl p-4 sm:p-5 shadow-xl flex-1 flex flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-start justify-between gap-3 pb-3.5 border-b border-booth-800">
+                <div class="flex items-start gap-3">
+                  <img id="res-cover-img" src="" alt="Cover" class="hidden w-14 h-14 rounded-xl object-cover border border-booth-700 shrink-0 bg-booth-950" />
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2 mb-1">
+                      <span id="res-catno" class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-500/30 font-mono text-xs font-bold text-amber-400">UR-042</span>
+                      <span id="res-label" class="text-xs font-semibold text-slate-300">Underground Resistance</span>
+                      <span id="res-origin-badge" class="text-[11px] font-mono text-slate-500">• Detroit, US</span>
+                    </div>
+                    <h3 id="res-title" class="text-base sm:text-lg font-bold text-white leading-snug">Suburban Knight — Nocturbulous Behavior</h3>
+                    <p id="res-genre-year" class="text-xs text-slate-400 mt-0.5">Electro / Detroit Techno • 1995 • 33 ⅓ RPM</p>
+                  </div>
+                </div>
+
+                <!-- Match Source Pill -->
+                <div class="bg-booth-950 border border-booth-800 rounded-xl px-3 py-1.5 text-right shrink-0">
+                  <div class="text-[10px] font-mono text-slate-500 uppercase">Source</div>
+                  <div id="res-confidence" class="text-xs font-mono font-bold text-emerald-400">DEMO PRESET</div>
+                </div>
+              </div>
+
+              <!-- Matrix Etching & DJ Slot Assignment -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 my-3.5">
+                <div class="bg-booth-950 border border-booth-800 rounded-xl p-3">
+                  <div class="text-[10px] font-mono uppercase text-slate-500 mb-1">Deadwax Matrix Etching</div>
+                  <div id="res-matrix" class="font-mono text-xs text-cyan-300 truncate">UR-042-A NSC // DETROIT</div>
+                </div>
+                <div class="bg-booth-950 border border-booth-800 rounded-xl p-2.5 flex items-center justify-between gap-2">
+                  <div class="w-full">
+                    <label for="assign-location" class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Physical Crate / Bag Slot</label>
+                    <select id="assign-location" class="w-full bg-booth-900 border border-booth-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+                      <option value="Gig Bag — Front Slot">Gig Bag — Front Slot</option>
+                      <option value="Gig Bag — Peak Section">Gig Bag — Peak Section</option>
+                      <option value="Crate 01 — Detroit / Electro">Crate 01 — Detroit / Electro</option>
+                      <option value="Crate 02 — Dub & Hypnotic">Crate 02 — Dub &amp; Hypnotic</option>
+                      <option value="Crate 03 — White Labels">Crate 03 — White Labels</option>
+                      <option value="Kallax Shelf B2">Kallax Shelf B2</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Inline YouTube Audition Player (Hidden until user plays a track) -->
+              <div id="youtube-player-drawer" class="hidden mb-3.5 bg-booth-950 border border-red-500/40 rounded-xl overflow-hidden">
+                <div class="px-3 py-2 bg-booth-900 border-b border-booth-800 flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i class="fa-brands fa-youtube text-red-500 text-sm shrink-0"></i>
+                    <span id="yt-now-playing-title" class="text-xs font-medium text-white truncate">Track Audition</span>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <a id="yt-external-link" href="#" target="_blank" rel="noopener noreferrer" class="text-[11px] font-mono text-amber-400 hover:underline">
+                      Open App <i class="fa-solid fa-arrow-up-right-from-square text-[9px]"></i>
+                    </a>
+                    <button onclick="closeYoutubePlayer()" class="text-slate-400 hover:text-white px-1">
+                      <i class="fa-solid fa-xmark"></i>
+                    </button>
+                  </div>
+                </div>
+                <div class="aspect-video w-full max-h-52 bg-black">
+                  <iframe id="yt-embed-iframe" class="w-full h-full" src="" title="YouTube audio preview" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
+                </div>
+              </div>
+
+              <!-- Tracklist & Groove Position Map -->
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Tracklist, Groove Position &amp; YouTube</span>
+                  <span id="res-track-count" class="text-[11px] font-mono text-amber-400">4 Tracks</span>
+                </div>
+                <div id="res-tracklist" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
+
+            <!-- Save to Crate CTA -->
+            <div class="mt-4 pt-3.5 border-t border-booth-800 flex flex-wrap items-center justify-between gap-3">
+              <div class="flex items-center gap-2 text-xs text-slate-400">
+                <span class="font-mono text-slate-500">Locked BPM/Key:</span>
+                <span id="summary-bpm-key" class="font-mono font-bold text-amber-400">131.0 BPM • 8A</span>
+              </div>
+              <button onclick="saveCurrentScanToCrate()" class="w-full sm:w-auto px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-booth-950 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20">
+                <i class="fa-solid fa-plus"></i>
+                <span>Save Record to DJ Crate</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Card: Live Audio BPM, Key & Turntable Pitch Deck -->
+      <div class="bg-booth-900 border border-booth-800 rounded-2xl p-4 sm:p-5 shadow-xl">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <div>
+            <h3 class="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+              <i class="fa-solid fa-wave-square text-amber-400"></i> Live Audio BPM, Key &amp; Turntable Pitch
+            </h3>
+            <p class="text-xs text-slate-400">Measure speaker output, tap tempo, or compensate for ±8% turntable pitch</p>
+          </div>
+          <span id="mic-status-pill" class="text-[11px] font-mono px-2.5 py-1 rounded-lg bg-booth-850 border border-booth-700 text-slate-400">
+            MIC IDLE
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+          <!-- Waveform Canvas + Mic Button -->
+          <div class="md:col-span-5">
+            <div class="relative h-24 rounded-xl bg-booth-950 border border-booth-800 overflow-hidden mb-2.5">
+              <canvas id="audio-wave-canvas" class="w-full h-full block"></canvas>
+              <div id="audio-idle-overlay" class="absolute inset-0 flex items-center justify-center text-xs font-mono text-slate-500 pointer-events-none">
+                Tap "Listen via Mic" or use Tap Tempo
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btn-toggle-mic" onclick="toggleMicrophoneAnalysis()" class="px-3 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-xs font-medium text-emerald-400 transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-microphone"></i>
+                <span id="mic-btn-label">Listen via Mic</span>
+              </button>
+              <button onclick="handleTapTempo()" class="px-3 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-amber-500/40 text-xs font-mono font-bold text-amber-300 active:scale-95 transition flex items-center justify-center gap-1.5">
+                <i class="fa-solid fa-hand-pointer"></i>
+                <span>TAP TEMPO</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- BPM & Camelot Key Readouts -->
+          <div class="md:col-span-3 grid grid-cols-2 gap-2.5">
+            <div class="bg-booth-950 border border-booth-800 rounded-xl p-3 text-center">
+              <div class="text-[10px] font-mono uppercase text-slate-500">True 0% BPM</div>
+              <div id="detected-bpm-display" class="text-xl sm:text-2xl font-mono font-bold text-white mt-0.5">131.0</div>
+              <div id="live-pitched-bpm" class="text-[10px] font-mono text-amber-400 mt-0.5">Deck: 131.0</div>
+            </div>
+            <div class="bg-booth-950 border border-booth-800 rounded-xl p-3 text-center">
+              <div class="text-[10px] font-mono uppercase text-slate-500">Camelot Key</div>
+              <select id="detected-key-select" onchange="updateCurrentKey(this.value)" class="mt-1 bg-booth-900 border border-booth-700 rounded-lg px-2 py-1 font-mono text-base font-bold text-cyan-400 focus:outline-none focus:border-amber-500">
+                <option value="1A">1A</option><option value="2A">2A</option><option value="3A">3A</option>
+                <option value="4A">4A</option><option value="5A">5A</option><option value="6A">6A</option>
+                <option value="7A">7A</option><option value="8A" selected>8A</option><option value="9A">9A</option>
+                <option value="10A">10A</option><option value="11A">11A</option><option value="12A">12A</option>
+                <option value="1B">1B</option><option value="2B">2B</option><option value="3B">3B</option>
+                <option value="4B">4B</option><option value="5B">5B</option><option value="6B">6B</option>
+                <option value="7B">7B</option><option value="8B">8B</option><option value="9B">9B</option>
+                <option value="10B">10B</option><option value="11B">11B</option><option value="12B">12B</option>
+              </select>
+              <div class="text-[10px] text-slate-500 mt-1">Harmonic</div>
+            </div>
+          </div>
+
+          <!-- Turntable ±8% Pitch Slider -->
+          <div class="md:col-span-4 bg-booth-950 border border-booth-800 rounded-xl p-3">
+            <div class="flex items-center justify-between text-xs mb-2">
+              <span class="font-mono text-slate-400">Turntable Pitch Offset</span>
+              <span id="pitch-offset-label" class="font-mono font-bold text-amber-400">0.0%</span>
+            </div>
+            <input type="range" id="pitch-slider" min="-8" max="8" step="0.1" value="0" oninput="updatePitchSlider(this.value)" class="w-full pitch-slider" />
+            <div class="flex justify-between text-[10px] font-mono text-slate-500 mt-1.5">
+              <span>-8%</span>
+              <button onclick="resetPitchSlider()" class="text-slate-300 hover:text-amber-400 underline">Quartz Lock (0%)</button>
+              <span>+8%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- VIEW 2: DJ CRATE ORGANIZER, DISCOGS COLLECTION SYNC & HARMONIC FILTER -->
+    <!-- ===================================================================== -->
+    <section id="view-crate" class="hidden space-y-5">
+
       <!-- Crate Filter & Export Control Bar -->
       <div class="bg-booth-900 border border-booth-700 rounded-2xl p-4 sm:p-5 shadow-xl space-y-4">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -27,13 +582,1453 @@
         </div>
 
         <!-- Filter Inputs Grid -->
-<!-- ... existing code ... -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 pt-2 border-t border-booth-800">
+          <!-- Text Search -->
+          <div class="lg:col-span-2">
+            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Search Artist, Label, Cat#, Matrix</label>
+            <div class="relative">
+              <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 text-xs"></i>
+              <input type="text" id="crate-search" oninput="renderCrate()" placeholder="e.g., Basic Channel, UR-042, Electro..." class="w-full bg-booth-950 border border-booth-700 rounded-xl pl-8 pr-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500" />
+            </div>
+          </div>
+
+          <!-- Target Mixing BPM (±8% Pitch Range Match) -->
+          <div>
+            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Target Deck BPM (±8%)</label>
+            <div class="flex items-center gap-1.5">
+              <input type="number" id="filter-target-bpm" oninput="renderCrate()" placeholder="Any (e.g. 130)" class="w-full bg-booth-950 border border-booth-700 rounded-xl px-3 py-2 text-xs font-mono text-amber-300 focus:outline-none focus:border-amber-500" />
+              <button onclick="document.getElementById('filter-target-bpm').value=''; renderCrate();" class="px-2 py-2 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-xs text-slate-400" title="Clear BPM">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Camelot Harmonic Key Filter -->
+          <div>
+            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Camelot Harmonic Match</label>
+            <select id="filter-camelot-key" onchange="renderCrate()" class="w-full bg-booth-950 border border-booth-700 rounded-xl px-3 py-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-amber-500">
+              <option value="ALL">All Keys</option>
+              <option value="1A">1A (Matches 1A, 12A, 2A, 1B)</option>
+              <option value="2A">2A (Matches 2A, 1A, 3A, 2B)</option>
+              <option value="3A">3A (Matches 3A, 2A, 4A, 3B)</option>
+              <option value="4A">4A (Matches 4A, 3A, 5A, 4B)</option>
+              <option value="5A">5A (Matches 5A, 4A, 6A, 5B)</option>
+              <option value="6A">6A (Matches 6A, 5A, 7A, 6B)</option>
+              <option value="7A">7A (Matches 7A, 6A, 8A, 7B)</option>
+              <option value="8A">8A (Matches 8A, 7A, 9A, 8B)</option>
+              <option value="9A">9A (Matches 9A, 8A, 10A, 9B)</option>
+              <option value="10A">10A (Matches 10A, 9A, 11A, 10B)</option>
+              <option value="11A">11A (Matches 11A, 10A, 12A, 11B)</option>
+              <option value="12A">12A (Matches 12A, 11A, 1A, 12B)</option>
+              <option value="8B">8B (Matches 8B, 7B, 9B, 8A)</option>
+              <option value="9B">9B (Matches 9B, 8B, 10B, 9A)</option>
+              <option value="10B">10B (Matches 10B, 9B, 11B, 10A)</option>
+            </select>
+          </div>
+
+          <!-- Physical Location Filter -->
+          <div>
+            <label class="block text-[10px] font-mono uppercase text-slate-500 mb-1">Physical Location</label>
+            <select id="filter-location" onchange="renderCrate()" class="w-full bg-booth-950 border border-booth-700 rounded-xl px-3 py-2 text-xs text-slate-200 focus:outline-none focus:border-amber-500">
+              <option value="ALL">All Shelves &amp; Gig Bags</option>
+              <option value="Gig Bag">Gig Bag Only</option>
+              <option value="Crate 01">Crate 01 — Detroit / Electro</option>
+              <option value="Crate 02">Crate 02 — Dub &amp; Hypnotic</option>
+              <option value="Crate 03">Crate 03 — White Labels</option>
+              <option value="Kallax">Kallax Shelf</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- Crate Records List Container -->
+      <div id="crate-records-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. SAMPLE PRESSINGS & DEFAULT DJ CRATE DATA
+    // =========================================================================
+    const SAMPLE_PRESSINGS = {
+      detroit: {
+        id: 'sample-ur042',
+        catno: 'UR-042',
+        label: 'Underground Resistance',
+        origin: 'Detroit, US',
+        artist: 'Suburban Knight',
+        title: 'Nocturbulous Behavior',
+        genre: 'Electro / Detroit Techno',
+        year: '1995',
+        rpm: '33 ⅓ RPM',
+        side: 'SIDE A',
+        matrix: 'UR-042-A NSC // DETROIT',
+        labelColor: '#f59e0b',
+        labelTextColor: '#0a0a0d',
+        bpm: 131.0,
+        key: '8A',
+        confidence: 'DEMO PRESET',
+        ocrText: 'UNDERGROUND RESISTANCE // UR-042 // NOCTURBULOUS BEHAVIOR // 33 1/3 RPM',
+        tracks: [
+          { pos: 'A1', title: 'Nocturbulous Behavior (Original Mix)', duration: '6:14', startPct: 0, endPct: 48, bpm: 131.0, key: '8A', tag: 'Peak Electro' },
+          { pos: 'A2', title: 'Dark Energy (Suburban Mix)', duration: '5:42', startPct: 50, endPct: 95, bpm: 132.5, key: '8A', tag: 'B-Side Weapon' },
+          { pos: 'B1', title: 'Shadow Watcher', duration: '6:48', startPct: 0, endPct: 52, bpm: 129.0, key: '7A', tag: 'Hypnotic' },
+          { pos: 'B2', title: 'Midnight Express (Acappella Tool)', duration: '4:10', startPct: 54, endPct: 92, bpm: 131.0, key: '8A', tag: 'DJ Tool' }
+        ]
+      },
+      dubtechno: {
+        id: 'sample-bc109',
+        catno: 'BC-109',
+        label: 'Basic Channel',
+        origin: 'Berlin, DE',
+        artist: 'Maurizio',
+        title: 'M4.5 (Untitled)',
+        genre: 'Dub Techno',
+        year: '1995',
+        rpm: '33 ⅓ RPM',
+        side: 'SIDE A',
+        matrix: 'BC-109-A D&M // DUBPLATES',
+        labelColor: '#06b6d4',
+        labelTextColor: '#0a0a0d',
+        bpm: 125.0,
+        key: '6A',
+        confidence: 'DEMO PRESET',
+        ocrText: 'BASIC CHANNEL // BC-109 // MAURIZIO M4.5 // BERLIN // 33 RPM',
+        tracks: [
+          { pos: 'A1', title: 'M4.5 (Full Length Dub)', duration: '9:32', startPct: 0, endPct: 94, bpm: 125.0, key: '6A', tag: 'Deep Opener' },
+          { pos: 'B1', title: 'M4.5 (Version II)', duration: '7:18', startPct: 0, endPct: 90, bpm: 125.5, key: '6A', tag: 'Chord Tool' }
+        ]
+      },
+      whitelabel: {
+        id: 'sample-wl909',
+        catno: 'W/L-909',
+        label: 'Stamped White Label',
+        origin: 'London, UK',
+        artist: 'Unknown Artist',
+        title: 'Warehouse Dub 004 (Hand-Stamped)',
+        genre: 'UK Techno / Breaks',
+        year: '2023',
+        rpm: '45 RPM',
+        side: 'SIDE A',
+        matrix: 'WL909-A1 // MPO // BEAU',
+        labelColor: '#e2e8f0',
+        labelTextColor: '#0f172a',
+        bpm: 136.0,
+        key: '9A',
+        confidence: 'DEMO PRESET',
+        ocrText: '[INK STAMP] W/L-909 // LIMITED 300 COPIES // 45 RPM',
+        tracks: [
+          { pos: 'A1', title: 'Untitled (909 Acid Dub)', duration: '5:55', startPct: 0, endPct: 93, bpm: 136.0, key: '9A', tag: 'White Label' },
+          { pos: 'B1', title: 'Untitled (Sub Pressure Mix)', duration: '6:12', startPct: 0, endPct: 94, bpm: 135.0, key: '9A', tag: 'Peak Time' }
+        ]
+      },
+      minimal: {
+        id: 'sample-perl112',
+        catno: 'PERL-112',
+        label: 'Perlon',
+        origin: 'Frankfurt, DE',
+        artist: 'Zip & Ricardo Villalobos',
+        title: 'Superlongevity Six (Sampler)',
+        genre: 'Minimal / Microhouse',
+        year: '2018',
+        rpm: '33 ⅓ RPM',
+        side: 'SIDE A',
+        matrix: 'PERL 112 A // CGB@D&M',
+        labelColor: '#a855f7',
+        labelTextColor: '#ffffff',
+        bpm: 126.5,
+        key: '10A',
+        confidence: 'DEMO PRESET',
+        ocrText: 'PERLON // PERL-112 // SUPERLONGEVITY // GEMA // 33 1/3 RPM',
+        tracks: [
+          { pos: 'A1', title: 'Dextro Rhythm', duration: '7:44', startPct: 0, endPct: 55, bpm: 126.5, key: '10A', tag: 'Groove Builder' },
+          { pos: 'A2', title: 'Subtle Shift', duration: '5:20', startPct: 57, endPct: 95, bpm: 127.0, key: '10B', tag: 'Afterhours' },
+          { pos: 'B1', title: 'Polyrhythm Dub', duration: '8:50', startPct: 0, endPct: 94, bpm: 126.0, key: '9A', tag: 'Long Blend' }
+        ]
+      }
+    };
+
+    const STORAGE_KEY_CRATE = 'groovevault_dj_crate_v2';
+    const STORAGE_KEY_TOKEN = 'groovevault_discogs_token_v1';
+
+    let djCrate = [];
+    let discogsToken = '';
+    let currentPressing = JSON.parse(JSON.stringify(SAMPLE_PRESSINGS.detroit));
+    let showGrooveRings = true;
+    let activeStream = null;
+    let uploadedImageObj = null;
+    let capturedLabelDataUrl = null;
+    let capturedLabelRotation = 0;
+
+    // Audio / BPM / Tap Tempo State
+    let audioCtx = null;
+    let analyser = null;
+    let micStream = null;
+    let micAnimId = null;
+    let tapTimestamps = [];
+    let currentPitchOffset = 0;
+    let lastBeatTime = 0;
+    let beatIntervals = [];
+
+    // =========================================================================
+    // 2. INITIALIZATION & LOCAL STORAGE
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      loadTokenFromStorage();
+      loadCrateFromStorage();
+      renderPressingDetails(currentPressing);
+      drawVinylCanvas();
+      drawIdleWaveform();
+      renderCrate();
+    });
+
+    function loadTokenFromStorage() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY_TOKEN);
+        if (saved) {
+          discogsToken = saved.trim();
+          document.getElementById('discogs-token-input').value = discogsToken;
+        }
+      } catch (e) {}
+      updateTokenStatusUI();
+    }
+
+    function updateTokenStatusUI() {
+      const dot = document.getElementById('token-dot');
+      const label = document.getElementById('token-btn-label');
+      if (discogsToken && discogsToken.length > 8) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]';
+        label.textContent = 'Discogs Ready';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'Set Discogs Token';
+      }
+    }
+
+    function toggleTokenDrawer() {
+      const drawer = document.getElementById('discogs-token-drawer');
+      drawer.classList.toggle('hidden');
+      if (!drawer.classList.contains('hidden')) {
+        document.getElementById('discogs-token-input').focus();
+      }
+    }
+
+    function saveDiscogsToken() {
+      const val = document.getElementById('discogs-token-input').value.trim();
+      if (!val) {
+        showToast('Please paste a valid Discogs Personal Access Token.', 'warn');
+        return;
+      }
+      discogsToken = val;
+      try {
+        localStorage.setItem(STORAGE_KEY_TOKEN, discogsToken);
+      } catch (e) {}
+      updateTokenStatusUI();
+      document.getElementById('discogs-token-drawer').classList.add('hidden');
+      showToast('Discogs token saved locally on your device.', 'success');
+    }
+
+    function clearDiscogsToken() {
+      discogsToken = '';
+      document.getElementById('discogs-token-input').value = '';
+      try {
+        localStorage.removeItem(STORAGE_KEY_TOKEN);
+      } catch (e) {}
+      updateTokenStatusUI();
+      showToast('Discogs token cleared.', 'warn');
+    }
+
+    function loadCrateFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_CRATE);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            djCrate = parsed;
+            updateCrateBadge();
+            return;
+          }
+        }
+      } catch (e) {}
+
+      // Seed default crate records
+      djCrate = [
+        { ...SAMPLE_PRESSINGS.detroit, location: 'Gig Bag — Front Slot' },
+        { ...SAMPLE_PRESSINGS.dubtechno, location: 'Crate 02 — Dub & Hypnotic' },
+        { ...SAMPLE_PRESSINGS.whitelabel, location: 'Crate 03 — White Labels' },
+        { ...SAMPLE_PRESSINGS.minimal, location: 'Gig Bag — Peak Section' },
+        {
+          id: 'seed-drexciya',
+          catno: 'TRESOR-118',
+          label: 'Tresor',
+          origin: 'Berlin, DE',
+          artist: 'Drexciya',
+          title: 'Neptune’s Lair',
+          genre: 'Detroit Electro',
+          year: '1999',
+          rpm: '33 ⅓ RPM',
+          side: 'SIDE A',
+          matrix: 'TRESOR 118 A1 // D&M',
+          bpm: 133.5,
+          key: '7A',
+          location: 'Crate 01 — Detroit / Electro',
+          tracks: [
+            { pos: 'A1', title: 'Intro: Temple Of Dos De Agua', duration: '1:54', startPct: 0, endPct: 22, bpm: 120.0, key: '7A', tag: 'Intro' },
+            { pos: 'A2', title: 'Andreaen Sand Dunes', duration: '6:10', startPct: 24, endPct: 94, bpm: 133.5, key: '7A', tag: 'Electro Classic' }
+          ]
+        },
+        {
+          id: 'seed-ostgut',
+          catno: 'OSTGUT-045',
+          label: 'Ostgut Ton',
+          origin: 'Berlin, DE',
+          artist: 'Marcel Dettmann',
+          title: 'Seduction',
+          genre: 'Hypnotic Techno',
+          year: '2010',
+          rpm: '45 RPM',
+          side: 'SIDE A',
+          matrix: 'OSTGUT 045 A // CGB',
+          bpm: 130.0,
+          key: '8B',
+          location: 'Gig Bag — Peak Section',
+          tracks: [
+            { pos: 'A1', title: 'Seduction (Original)', duration: '6:40', startPct: 0, endPct: 92, bpm: 130.0, key: '8B', tag: 'Warehouse' },
+            { pos: 'B1', title: 'Viscous', duration: '5:50', startPct: 0, endPct: 90, bpm: 129.0, key: '8A', tag: 'Drum Tool' }
+          ]
+        }
+      ];
+      persistCrate();
+      updateCrateBadge();
+    }
+
+    function persistCrate() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CRATE, JSON.stringify(djCrate));
+      } catch (e) {}
+    }
+
+    function updateCrateBadge() {
+      document.getElementById('crate-count-badge').textContent = djCrate.length;
+    }
+
+    // =========================================================================
+    // 3. VIEW NAVIGATION & TOASTS
+    // =========================================================================
+    function switchView(view) {
+      const scannerSec = document.getElementById('view-scanner');
+      const crateSec = document.getElementById('view-crate');
+      const tabScanner = document.getElementById('tab-scanner');
+      const tabCrate = document.getElementById('tab-crate');
+
+      if (view === 'scanner') {
+        scannerSec.classList.remove('hidden');
+        crateSec.classList.add('hidden');
+        tabScanner.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-booth-950 font-semibold shadow-sm flex items-center gap-1.5';
+        tabCrate.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-booth-800 flex items-center gap-1.5';
+        drawVinylCanvas();
+      } else {
+        scannerSec.classList.add('hidden');
+        crateSec.classList.remove('hidden');
+        tabCrate.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all bg-amber-500 text-booth-950 font-semibold shadow-sm flex items-center gap-1.5';
+        tabScanner.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition-all text-slate-300 hover:text-white hover:bg-booth-800 flex items-center gap-1.5';
+        renderCrate();
+      }
+    }
+
+    let toastTimer = null;
+    function showToast(message, type = 'success') {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      const iconEl = document.getElementById('toast-icon');
+
+      msgEl.textContent = message;
+      if (type === 'warn') {
+        iconEl.className = 'fa-solid fa-triangle-exclamation text-amber-400 text-base shrink-0';
+      } else {
+        iconEl.className = 'fa-solid fa-circle-check text-emerald-400 text-base shrink-0';
+      }
+
+      banner.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('translate-y-24', 'opacity-0');
+      }, 3600);
+    }
+
+    // =========================================================================
+    // 4. VINYL PLATTER CANVAS & GROOVE RING RENDERER
+    // =========================================================================
+    function drawVinylCanvas() {
+      const canvas = document.getElementById('vinyl-canvas');
+      if (!canvas) return;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const size = Math.max(260, Math.floor(Math.min(rect.width || 340, 380)));
+      canvas.width = size;
+      canvas.height = size;
+
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+      const outerR = size * 0.46;
+      const labelR = size * 0.19;
+
+      ctx.clearRect(0, 0, size, size);
+
+      // Background subtle studio radial glow
+      const bgGrad = ctx.createRadialGradient(cx, cy, labelR * 0.5, cx, cy, outerR * 1.15);
+      bgGrad.addColorStop(0, '#18181f');
+      bgGrad.addColorStop(1, '#0a0a0d');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, size, size);
+
+      if (uploadedImageObj) {
+        // Draw uploaded vinyl photo clipped to disc
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.drawImage(uploadedImageObj, cx - outerR, cy - outerR, outerR * 2, outerR * 2);
+        ctx.restore();
+      } else {
+        // Synthesize realistic black vinyl disc with light sheen
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+        ctx.fillStyle = '#0e0e13';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#2e2e3a';
+        ctx.stroke();
+
+        // Subtle vinyl light reflection cones
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+        ctx.clip();
+        const sheen = ctx.createLinearGradient(0, 0, size, size);
+        sheen.addColorStop(0, 'rgba(255,255,255,0.06)');
+        sheen.addColorStop(0.45, 'rgba(255,255,255,0.0)');
+        sheen.addColorStop(0.55, 'rgba(255,255,255,0.07)');
+        sheen.addColorStop(1, 'rgba(255,255,255,0.0)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, size, size);
+        ctx.restore();
+
+        // Fine concentric micro-grooves
+        for (let r = labelR + 8; r < outerR - 4; r += 3.5) {
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.035)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+        }
+
+        // Center Label Artwork
+        ctx.beginPath();
+        ctx.arc(cx, cy, labelR, 0, Math.PI * 2);
+        ctx.fillStyle = currentPressing.labelColor || '#f59e0b';
+        ctx.fill();
+
+        // Label text (Cat# and Side)
+        ctx.fillStyle = currentPressing.labelTextColor || '#0a0a0d';
+        ctx.font = `bold ${Math.max(10, Math.floor(size * 0.034))}px "JetBrains Mono", monospace`;
+        ctx.textAlign = 'center';
+        ctx.fillText(currentPressing.catno || 'VINYL', cx, cy - labelR * 0.36);
+        ctx.font = `600 ${Math.max(9, Math.floor(size * 0.026))}px "JetBrains Mono", monospace`;
+        ctx.fillText(currentPressing.side || 'SIDE A', cx, cy + labelR * 0.52);
+
+        // Spindle Hole
+        ctx.beginPath();
+        ctx.arc(cx, cy, size * 0.022, 0, Math.PI * 2);
+        ctx.fillStyle = '#0a0a0d';
+        ctx.fill();
+      }
+
+      // Groove-Ring Break Estimator Overlay (highlights silent lead-in bands)
+      if (showGrooveRings && currentPressing && Array.isArray(currentPressing.tracks)) {
+        const playableSpan = (outerR - 6) - (labelR + 10);
+        const sidePrefix = (currentPressing.side || 'SIDE A').includes('B') ? 'B' : 'A';
+        const sideTracks = currentPressing.tracks.filter(t => (t.pos || '').toUpperCase().startsWith(sidePrefix));
+        const tracksToDraw = sideTracks.length ? sideTracks : currentPressing.tracks.slice(0, 2);
+
+        tracksToDraw.forEach((trk, idx) => {
+          const startPct = typeof trk.startPct === 'number' ? trk.startPct : (idx * 50);
+          const ringR = (outerR - 6) - (startPct / 100) * playableSpan;
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, ringR, 0, Math.PI * 2);
+          ctx.strokeStyle = idx === 0 ? 'rgba(245, 158, 11, 0.85)' : 'rgba(34, 211, 238, 0.85)';
+          ctx.lineWidth = 1.75;
+          ctx.setLineDash([5, 4]);
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          // Position Pill Tag
+          const angle = -Math.PI / 4 + idx * 0.42;
+          const tx = cx + Math.cos(angle) * ringR;
+          const ty = cy + Math.sin(angle) * ringR;
+          ctx.fillStyle = '#0a0a0d';
+          ctx.fillRect(tx - 13, ty - 8, 26, 15);
+          ctx.fillStyle = idx === 0 ? '#fbbf24' : '#22d3ee';
+          ctx.font = 'bold 9px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.fillText(trk.pos || `A${idx + 1}`, tx, ty + 3);
+        });
+      }
+    }
+
+    function toggleGrooveOverlay() {
+      showGrooveRings = !showGrooveRings;
+      document.getElementById('groove-btn-label').textContent = `Groove Rings: ${showGrooveRings ? 'ON' : 'OFF'}`;
+      drawVinylCanvas();
+    }
+
+    function flipRecordSide() {
+      currentPressing.side = currentPressing.side === 'SIDE A' ? 'SIDE B' : 'SIDE A';
+      document.getElementById('side-badge-label').textContent = currentPressing.side;
+      drawVinylCanvas();
+    }
+
+    function loadSamplePressing(key) {
+      uploadedImageObj = null;
+      const sample = SAMPLE_PRESSINGS[key];
+      if (!sample) return;
+      currentPressing = JSON.parse(JSON.stringify(sample));
+      document.getElementById('side-badge-label').textContent = currentPressing.side;
+      document.getElementById('ocr-unwrap-output').value = currentPressing.ocrText;
+      document.getElementById('ocr-confidence-text').textContent = 'DEMO SAMPLE';
+      renderPressingDetails(currentPressing);
+      drawVinylCanvas();
+      showToast(`Loaded demo pressing: ${sample.catno} (${sample.label})`, 'success');
+    }
+
+    function triggerOpticalScan() {
+      const laser = document.getElementById('scan-laser-line');
+      laser.classList.remove('hidden');
+      setTimeout(() => {
+        laser.classList.add('hidden');
+        showToast('Optical label & groove scan complete.', 'success');
+      }, 1400);
+    }
+
+    // =========================================================================
+    // 5. CAMERA STREAM & REAL TESSERACT.JS OCR ENGINE
+    // =========================================================================
+    async function toggleCamera() {
+      const video = document.getElementById('camera-stream');
+      const canvas = document.getElementById('vinyl-canvas');
+      const reticle = document.getElementById('camera-reticle');
+      const snapBtn = document.getElementById('btn-snap-ocr');
+      const camBtnText = document.getElementById('camera-btn-text');
+
+      if (activeStream) {
+        activeStream.getTracks().forEach(t => t.stop());
+        activeStream = null;
+        video.classList.add('hidden');
+        reticle.classList.add('hidden');
+        snapBtn.classList.add('hidden');
+        canvas.classList.remove('hidden');
+        camBtnText.textContent = 'Open Camera';
+        drawVinylCanvas();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Camera API unavailable. Use "Upload Label" instead.', 'warn');
+        return;
+      }
+
+      try {
+        activeStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+          audio: false
+        });
+        video.srcObject = activeStream;
+        canvas.classList.add('hidden');
+        video.classList.remove('hidden');
+        reticle.classList.remove('hidden');
+        snapBtn.classList.remove('hidden');
+        camBtnText.textContent = 'Close Cam';
+        showToast('Align vinyl center label inside the dashed ring, then tap Snap & Read.', 'success');
+      } catch (err) {
+        showToast('Camera permission denied or unavailable. Use "Upload Label" photo.', 'warn');
+      }
+    }
+
+    function captureCameraFrameAndOCR() {
+      const video = document.getElementById('camera-stream');
+      if (!video || !activeStream) return;
+
+      const vw = video.videoWidth || 720;
+      const vh = video.videoHeight || 720;
+      const minDim = Math.min(vw, vh);
+
+      // Crop center 58% square where the center label reticle sits
+      const cropSize = Math.floor(minDim * 0.58);
+      const sx = Math.floor((vw - cropSize) / 2);
+      const sy = Math.floor((vh - cropSize) / 2);
+
+      const off = document.createElement('canvas');
+      off.width = 640;
+      off.height = 640;
+      const ctx = off.getContext('2d');
+      ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, 640, 640);
+
+      capturedLabelDataUrl = off.toDataURL('image/jpeg', 0.92);
+      capturedLabelRotation = 0;
+
+      // Update preview thumbnail
+      document.getElementById('cropped-label-preview').src = capturedLabelDataUrl;
+      document.getElementById('label-preview-box').classList.remove('hidden');
+
+      // Stop camera stream and display snapped image on main canvas
+      toggleCamera();
+      const img = new Image();
+      img.onload = () => {
+        uploadedImageObj = img;
+        drawVinylCanvas();
+      };
+      img.src = capturedLabelDataUrl;
+
+      runTesseractOnLabel(capturedLabelDataUrl, 0);
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          uploadedImageObj = img;
+          drawVinylCanvas();
+
+          // Center-crop square for OCR
+          const minDim = Math.min(img.width, img.height);
+          const sx = Math.floor((img.width - minDim) / 2);
+          const sy = Math.floor((img.height - minDim) / 2);
+
+          const off = document.createElement('canvas');
+          off.width = 640;
+          off.height = 640;
+          const ctx = off.getContext('2d');
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, 640, 640);
+
+          capturedLabelDataUrl = off.toDataURL('image/jpeg', 0.92);
+          capturedLabelRotation = 0;
+          document.getElementById('cropped-label-preview').src = capturedLabelDataUrl;
+          document.getElementById('label-preview-box').classList.remove('hidden');
+
+          runTesseractOnLabel(capturedLabelDataUrl, 0);
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function rotateCapturedLabelAndReOCR() {
+      if (!capturedLabelDataUrl) return;
+      capturedLabelRotation = (capturedLabelRotation + 90) % 360;
+      const previewImg = document.getElementById('cropped-label-preview');
+      previewImg.style.transform = `rotate(${capturedLabelRotation}deg)`;
+      runTesseractOnLabel(capturedLabelDataUrl, capturedLabelRotation);
+    }
+
+    // High-contrast grayscale preprocessing + Tesseract OCR
+    async function runTesseractOnLabel(dataUrl, rotationDeg = 0) {
+      if (typeof Tesseract === 'undefined') {
+        showToast('OCR engine still loading—try again in a moment or type the catalog #.', 'warn');
+        return;
+      }
+
+      const overlay = document.getElementById('ocr-progress-overlay');
+      const bar = document.getElementById('ocr-progress-bar');
+      const sub = document.getElementById('ocr-progress-sub');
+      overlay.classList.remove('hidden');
+      bar.style.width = '18%';
+      sub.textContent = `Preprocessing label at ${rotationDeg}°...`;
+
+      try {
+        const processedDataUrl = await preprocessLabelForOCR(dataUrl, rotationDeg);
+        bar.style.width = '35%';
+
+        const result = await Tesseract.recognize(processedDataUrl, 'eng', {
+          logger: (m) => {
+            if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+              const pct = Math.round(35 + m.progress * 60);
+              bar.style.width = `${pct}%`;
+              sub.textContent = `Reading label characters... ${Math.round(m.progress * 100)}%`;
+            }
+          }
+        });
+
+        const rawText = (result.data && result.data.text) ? result.data.text : '';
+        const conf = Math.round((result.data && result.data.confidence) || 0);
+        const cleaned = cleanOcrLabelText(rawText);
+
+        document.getElementById('ocr-unwrap-output').value = cleaned || '(No clear text detected — tap Rotate 90° or edit here)';
+        document.getElementById('ocr-confidence-text').textContent = `${conf}% CONF • ${rotationDeg}°`;
+
+        if (cleaned.length >= 2) {
+          document.getElementById('manual-discogs-query').value = cleaned;
+          await searchDiscogsReleases(cleaned);
+        } else {
+          showToast('Low text contrast. Try rotating 90° or typing the catalog number.', 'warn');
+        }
+      } catch (err) {
+        showToast('OCR error: ' + (err.message || 'Could not read image'), 'warn');
+      } finally {
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function preprocessLabelForOCR(dataUrl, rotationDeg) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const size = 640;
+          const canvas = document.createElement('canvas');
+          canvas.width = size;
+          canvas.height = size;
+          const ctx = canvas.getContext('2d');
+
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, size, size);
+
+          ctx.save();
+          ctx.translate(size / 2, size / 2);
+          ctx.rotate((rotationDeg * Math.PI) / 180);
+          ctx.drawImage(img, -size / 2, -size / 2, size, size);
+          ctx.restore();
+
+          // Contrast stretch grayscale to help ink stamps & colored center labels
+          const imgData = ctx.getImageData(0, 0, size, size);
+          const data = imgData.data;
+          let minL = 255, maxL = 0;
+          for (let i = 0; i < data.length; i += 4) {
+            const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            if (lum < minL) minL = lum;
+            if (lum > maxL) maxL = lum;
+          }
+          const range = Math.max(30, maxL - minL);
+          for (let i = 0; i < data.length; i += 4) {
+            const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            let stretched = ((lum - minL) / range) * 255;
+            stretched = stretched > 135 ? Math.min(255, stretched * 1.15) : Math.max(0, stretched * 0.78);
+            data[i] = data[i + 1] = data[i + 2] = stretched;
+          }
+          ctx.putImageData(imgData, 0, 0);
+          resolve(canvas.toDataURL('image/png'));
+        };
+        img.src = dataUrl;
+      });
+    }
+
+    function cleanOcrLabelText(raw) {
+      const boilerplate = /\b(STEREO|MONO|33\s*1\/3|45\s*RPM|RPM|ALL RIGHTS RESERVED|MADE IN|SIDE\s*[AB12]|UNAUTHORIZED|COPYING|PROHIBITED|GEMA|BIEM|MCPS)\b/gi;
+      const lines = raw
+        .split(/\r?\n/)
+        .map(l => l.replace(/[^a-zA-Z0-9\-\/\.&\s]/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter(l => l.length >= 2 && !/^[0-9\W]+$/.test(l));
+
+      const joined = lines.join(' ').replace(boilerplate, ' ').replace(/\s+/g, ' ').trim();
+      // Prioritize catalog-like codes (e.g., UR-042, OSTGUT045, BC 109)
+      const catMatch = joined.match(/\b[A-Z]{2,10}[\-\s]?\d{1,5}[A-Z0-9]{0,3}\b/);
+      if (catMatch && joined.length > 36) {
+        return `${catMatch[0]} ${joined.slice(0, 32)}`.trim();
+      }
+      return joined.slice(0, 48);
+    }
+
+    function searchFromOcrBox() {
+      const text = document.getElementById('ocr-unwrap-output').value.trim();
+      if (!text) return;
+      document.getElementById('manual-discogs-query').value = text;
+      searchDiscogsReleases(text);
+    }
+
+    // =========================================================================
+    // 6. LIVE DISCOGS API SEARCH, RELEASE TRACKLIST & YOUTUBE EXTRACTION
+    // =========================================================================
+    function quickSearchPreset(catno) {
+      document.getElementById('manual-discogs-query').value = catno;
+      searchDiscogsReleases(catno);
+    }
+
+    function searchDiscogsManual() {
+      const query = document.getElementById('manual-discogs-query').value.trim();
+      if (!query) {
+        showToast('Enter a catalog number, label, or artist first.', 'warn');
+        return;
+      }
+      searchDiscogsReleases(query);
+    }
+
+    async function searchDiscogsReleases(query) {
+      if (!discogsToken) {
+        toggleTokenDrawer();
+        showToast('Set your free Discogs Token first to search live vinyl pressings.', 'warn');
+        return;
+      }
+
+      const btn = document.getElementById('manual-search-btn');
+      btn.disabled = true;
+      btn.innerHTML = `<i class="fa-solid fa-spinner fa-spin"></i><span>Searching...</span>`;
+
+      try {
+        // Stage 1: Targeted catalog number + Vinyl search
+        const url1 = new URL('https://api.discogs.com/database/search');
+        url1.searchParams.set('q', query);
+        url1.searchParams.set('type', 'release');
+        url1.searchParams.set('format', 'Vinyl');
+        url1.searchParams.set('per_page', '8');
+        url1.searchParams.set('token', discogsToken);
+
+        const resp = await fetch(url1.toString(), {
+          headers: { 'Accept': 'application/vnd.discogs.v2.discogs+json' }
+        });
+
+        if (resp.status === 401) {
+          throw new Error('Discogs token rejected (401). Please verify your token.');
+        }
+        if (!resp.ok) {
+          throw new Error(`Discogs API error (${resp.status})`);
+        }
+
+        const data = await resp.json();
+        const results = data.results || [];
+
+        renderDiscogsResultsList(results, query);
+
+        if (results.length > 0) {
+          // Automatically load the top match's full tracklist & YouTube links
+          await loadDiscogsReleaseDetails(results[0].id);
+        } else {
+          showToast(`No Discogs vinyl matches for "${query}". Try editing the catalog #.`, 'warn');
+        }
+      } catch (err) {
+        showToast(err.message || 'Discogs search failed.', 'warn');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `<i class="fa-solid fa-database"></i><span>Search Discogs Vinyl</span>`;
+      }
+    }
+
+    function renderDiscogsResultsList(results, query) {
+      const card = document.getElementById('discogs-results-card');
+      const list = document.getElementById('discogs-results-list');
+      const countEl = document.getElementById('discogs-results-count');
+
+      card.classList.remove('hidden');
+      countEl.textContent = results.length;
+
+      if (!results.length) {
+        list.innerHTML = `<div class="text-xs text-slate-400 py-3">No vinyl pressings found for <span class="font-mono text-amber-300">"${escapeHtml(query)}"</span>.</div>`;
+        return;
+      }
+
+      list.innerHTML = results.map((item, idx) => {
+        const catno = item.catno || 'NO CAT#';
+        const label = Array.isArray(item.label) && item.label.length ? item.label[0] : 'Unknown Label';
+        const thumb = item.thumb || '';
+        return `
+          <button onclick="loadDiscogsReleaseDetails(${Number(item.id)})" class="w-full text-left p-2.5 rounded-xl bg-booth-950 hover:bg-booth-850 border ${idx === 0 ? 'border-amber-500/50' : 'border-booth-800'} transition flex items-center gap-2.5">
+            ${thumb ? `<img src="${escapeHtml(thumb)}" alt="" class="w-10 h-10 rounded-lg object-cover bg-booth-900 shrink-0" />` : `<div class="w-10 h-10 rounded-lg bg-booth-900 border border-booth-800 flex items-center justify-center shrink-0"><i class="fa-solid fa-record-vinyl text-slate-500"></i></div>`}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5">
+                <span class="font-mono text-[11px] font-bold text-amber-400">${escapeHtml(catno)}</span>
+                <span class="text-[11px] text-slate-400 truncate">• ${escapeHtml(label)} (${escapeHtml(String(item.year || '----'))})</span>
+              </div>
+              <div class="text-xs font-semibold text-white truncate">${escapeHtml(item.title || 'Untitled')}</div>
+            </div>
+            <i class="fa-solid fa-chevron-right text-slate-500 text-xs"></i>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function loadDiscogsReleaseDetails(releaseId) {
+      if (!discogsToken || !releaseId) return;
+
+      try {
+        const url = `https://api.discogs.com/releases/${encodeURIComponent(releaseId)}?token=${encodeURIComponent(discogsToken)}`;
+        const resp = await fetch(url, {
+          headers: { 'Accept': 'application/vnd.discogs.v2.discogs+json' }
+        });
+        if (!resp.ok) throw new Error(`Could not load release #${releaseId}`);
+
+        const rel = await resp.json();
+        const artistName = (rel.artists && rel.artists.length)
+          ? rel.artists.map(a => a.name.replace(/\s*\(\d+\)$/, '')).join(', ')
+          : 'Various Artists';
+        const labelObj = (rel.labels && rel.labels.length) ? rel.labels[0] : {};
+        const labelName = labelObj.name ? labelObj.name.replace(/\s*\(\d+\)$/, '') : 'Unknown Label';
+        const catno = labelObj.catno || 'DISCOGS';
+        const genre = (rel.styles && rel.styles.length) ? rel.styles[0] : ((rel.genres && rel.genres[0]) || 'Electronic');
+        const matrixObj = (rel.identifiers || []).find(id => (id.type || '').toLowerCase().includes('matrix'));
+        const matrixStr = matrixObj ? matrixObj.value : `${catno}-A1`;
+        const formatDescs = (rel.formats || []).flatMap(f => f.descriptions || []).join(' ');
+        const rpm = formatDescs.includes('45') ? '45 RPM' : '33 ⅓ RPM';
+        const coverUrl = (rel.images && rel.images.length) ? (rel.images[0].uri150 || rel.images[0].uri || '') : '';
+
+        // Extract Discogs crowd-sourced YouTube videos
+        const videos = Array.isArray(rel.videos) ? rel.videos : [];
+        const parsedVideos = videos.map(v => {
+          const ytId = extractYouTubeId(v.uri || '');
+          return ytId ? { ytId, title: (v.title || '').toLowerCase(), uri: v.uri } : null;
+        }).filter(Boolean);
+
+        // Map Discogs tracklist + auto-estimate groove radial percentages per side
+        const rawTracks = (rel.tracklist || []).filter(t => (t.type_ || 'track') === 'track');
+        const mappedTracks = rawTracks.map((t, idx) => {
+          const pos = t.position || `A${idx + 1}`;
+          const title = t.title || `Track ${idx + 1}`;
+          const titleLower = title.toLowerCase();
+
+          // Match track to a Discogs YouTube video if available
+          let matchedYt = parsedVideos.find(v => v.title.includes(titleLower)) || parsedVideos[idx] || null;
+
+          // Estimate radial groove ring start percentage on its side
+          const sideTracks = rawTracks.filter(rt => (rt.position || 'A')[0] === pos[0]);
+          const indexOnSide = Math.max(0, sideTracks.indexOf(t));
+          const sliceSize = Math.floor(94 / Math.max(1, sideTracks.length));
+          const startPct = indexOnSide * sliceSize;
+          const endPct = Math.min(96, startPct + sliceSize - 2);
+
+          return {
+            pos,
+            title,
+            duration: t.duration || '--:--',
+            startPct,
+            endPct,
+            bpm: parseFloat(document.getElementById('detected-bpm-display').textContent) || 130.0,
+            key: document.getElementById('detected-key-select').value || '8A',
+            tag: genre,
+            youtubeId: matchedYt ? matchedYt.ytId : ''
+          };
+        });
+
+        currentPressing = {
+          id: `discogs-${rel.id}`,
+          discogsId: Number(rel.id),
+          catno,
+          label: labelName,
+          origin: rel.country || 'Intl',
+          artist: artistName,
+          title: `${artistName} — ${rel.title || 'Untitled'}`,
+          rawTitle: rel.title || 'Untitled',
+          genre,
+          year: rel.year ? String(rel.year) : '----',
+          rpm,
+          side: 'SIDE A',
+          matrix: matrixStr,
+          labelColor: '#f59e0b',
+          labelTextColor: '#0a0a0d',
+          bpm: parseFloat(document.getElementById('detected-bpm-display').textContent) || 130.0,
+          key: document.getElementById('detected-key-select').value || '8A',
+          confidence: 'DISCOGS LIVE',
+          coverUrl,
+          tracks: mappedTracks.length ? mappedTracks : [{ pos: 'A1', title: rel.title || 'Untitled', duration: '--:--', startPct: 0, endPct: 94, bpm: 130, key: '8A', tag: genre }]
+        };
+
+        closeYoutubePlayer();
+        renderPressingDetails(currentPressing);
+        drawVinylCanvas();
+        showToast(`Loaded ${catno}: ${artistName} — ${rel.title}`, 'success');
+      } catch (err) {
+        showToast(err.message || 'Failed to load Discogs release details.', 'warn');
+      }
+    }
+
+    function extractYouTubeId(url) {
+      const m = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    function playTrackYouTube(youtubeId, trackLabel, searchQuery) {
+      const searchUrl = `https://www.youtube.com/results?search_query=${encodeURIComponent(searchQuery)}`;
+      if (!youtubeId) {
+        window.open(searchUrl, '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const drawer = document.getElementById('youtube-player-drawer');
+      const iframe = document.getElementById('yt-embed-iframe');
+      const titleEl = document.getElementById('yt-now-playing-title');
+      const extLink = document.getElementById('yt-external-link');
+
+      titleEl.textContent = trackLabel;
+      extLink.href = `https://www.youtube.com/watch?v=${youtubeId}`;
+      iframe.src = `https://www.youtube.com/embed/${youtubeId}?autoplay=1&playsinline=1`;
+      drawer.classList.remove('hidden');
+    }
+
+    function closeYoutubePlayer() {
+      const drawer = document.getElementById('youtube-player-drawer');
+      const iframe = document.getElementById('yt-embed-iframe');
+      if (iframe) iframe.src = '';
+      if (drawer) drawer.classList.add('hidden');
+    }
+
+    // =========================================================================
+    // 7. RENDER IDENTIFIED PRESSING DETAILS & TRACKLIST
+    // =========================================================================
+    function renderPressingDetails(pressing) {
+      document.getElementById('res-catno').textContent = pressing.catno || 'N/A';
+      document.getElementById('res-label').textContent = pressing.label || 'Unknown Label';
+      document.getElementById('res-origin-badge').textContent = `• ${pressing.origin || 'Vinyl'}`;
+      document.getElementById('res-title').textContent = pressing.title || 'Untitled Pressing';
+      document.getElementById('res-genre-year').textContent = `${pressing.genre || 'Electronic'} • ${pressing.year || '----'} • ${pressing.rpm || '33 ⅓ RPM'}`;
+      document.getElementById('res-confidence').textContent = pressing.confidence || 'MATCHED';
+      document.getElementById('res-matrix').textContent = pressing.matrix || 'N/A';
+
+      const coverImg = document.getElementById('res-cover-img');
+      if (pressing.coverUrl) {
+        coverImg.src = pressing.coverUrl;
+        coverImg.classList.remove('hidden');
+      } else {
+        coverImg.classList.add('hidden');
+      }
+
+      // Sync BPM & Key UI
+      const bpmVal = Number(pressing.bpm || 130).toFixed(1);
+      document.getElementById('detected-bpm-display').textContent = bpmVal;
+      document.getElementById('detected-key-select').value = pressing.key || '8A';
+      updatePitchSlider(currentPitchOffset);
+
+      const tracks = pressing.tracks || [];
+      document.getElementById('res-track-count').textContent = `${tracks.length} Track${tracks.length === 1 ? '' : 's'}`;
+
+      const container = document.getElementById('res-tracklist');
+      container.innerHTML = tracks.map((t) => {
+        const ytQuery = `${pressing.artist || ''} ${t.title || ''} ${pressing.catno || ''}`.trim();
+        const hasEmbed = Boolean(t.youtubeId);
+        return `
+          <div class="p-2.5 rounded-xl bg-booth-950 border border-booth-800 flex items-center justify-between gap-2.5">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2 py-1 rounded-lg bg-booth-850 border border-booth-700 font-mono text-xs font-bold text-amber-400 shrink-0">${escapeHtml(t.pos || 'A1')}</span>
+              <div class="min-w-0">
+                <div class="text-xs font-semibold text-white truncate">${escapeHtml(t.title || 'Untitled')}</div>
+                <div class="text-[11px] font-mono text-slate-400">
+                  Groove ${t.startPct ?? 0}%–${t.endPct ?? 95}% • ${escapeHtml(t.duration || '--:--')}
+                </div>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button
+                onclick="playTrackYouTube('${escapeHtml(t.youtubeId || '')}', '${escapeHtml((t.pos || '') + ' ' + (t.title || '')).replace(/'/g, "\\'")}', '${escapeHtml(ytQuery).replace(/'/g, "\\'")}')"
+                class="px-2.5 py-1.5 rounded-lg ${hasEmbed ? 'bg-red-600 hover:bg-red-500 text-white' : 'bg-booth-850 hover:bg-booth-800 border border-booth-700 text-red-400'} text-[11px] font-mono font-semibold transition flex items-center gap-1"
+                title="${hasEmbed ? 'Play Discogs linked YouTube upload' : 'Search track on YouTube'}"
+              >
+                <i class="fa-brands fa-youtube"></i>
+                <span>${hasEmbed ? 'Play' : 'YT'}</span>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function saveCurrentScanToCrate() {
+      const location = document.getElementById('assign-location').value;
+      const bpm = parseFloat(document.getElementById('detected-bpm-display').textContent) || 130.0;
+      const key = document.getElementById('detected-key-select').value || '8A';
+
+      const recordToSave = {
+        ...JSON.parse(JSON.stringify(currentPressing)),
+        id: currentPressing.id || `scan-${Date.now()}`,
+        bpm,
+        key,
+        location,
+        tracks: (currentPressing.tracks || []).map(t => ({ ...t, bpm, key }))
+      };
+
+      const existingIdx = djCrate.findIndex(r => r.id === recordToSave.id || (r.catno === recordToSave.catno && r.title === recordToSave.title));
+      if (existingIdx >= 0) {
+        djCrate[existingIdx] = recordToSave;
+        showToast(`Updated ${recordToSave.catno} in your DJ Crate.`, 'success');
+      } else {
+        djCrate.unshift(recordToSave);
+        showToast(`Saved ${recordToSave.catno} to ${location}!`, 'success');
+      }
+
+      persistCrate();
+      updateCrateBadge();
+      renderCrate();
+    }
+
+    // =========================================================================
+    // 8. LIVE MICROPHONE AUDIO ANALYZER, TAP TEMPO & PITCH SLIDER
+    // =========================================================================
+    function drawIdleWaveform() {
+      const canvas = document.getElementById('audio-wave-canvas');
+      if (!canvas) return;
+      canvas.width = canvas.parentElement.clientWidth || 320;
+      canvas.height = canvas.parentElement.clientHeight || 96;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = '#2e2e3a';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, canvas.height / 2);
+      ctx.lineTo(canvas.width, canvas.height / 2);
+      ctx.stroke();
+    }
+
+    async function toggleMicrophoneAnalysis() {
+      const btnLabel = document.getElementById('mic-btn-label');
+      const statusPill = document.getElementById('mic-status-pill');
+      const idleOverlay = document.getElementById('audio-idle-overlay');
+
+      if (micStream) {
+        cancelAnimationFrame(micAnimId);
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+        if (audioCtx) {
+          audioCtx.close().catch(() => {});
+          audioCtx = null;
+        }
+        btnLabel.textContent = 'Listen via Mic';
+        statusPill.textContent = 'MIC IDLE';
+        statusPill.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-booth-850 border border-booth-700 text-slate-400';
+        idleOverlay.classList.remove('hidden');
+        drawIdleWaveform();
+        return;
+      }
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('Microphone unavailable on this browser. Use Tap Tempo.', 'warn');
+        return;
+      }
+
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 512;
+        source.connect(analyser);
+
+        btnLabel.textContent = 'Stop Mic';
+        statusPill.textContent = 'LISTENING LIVE';
+        statusPill.className = 'text-[11px] font-mono px-2.5 py-1 rounded-lg bg-emerald-500/15 border border-emerald-500/40 text-emerald-400';
+        idleOverlay.classList.add('hidden');
+        beatIntervals = [];
+        lastBeatTime = 0;
+
+        renderLiveAudioLoop();
+      } catch (err) {
+        showToast('Microphone permission denied. Use Tap Tempo instead.', 'warn');
+      }
+    }
+
+    function renderLiveAudioLoop() {
+      if (!analyser || !micStream) return;
+      const canvas = document.getElementById('audio-wave-canvas');
+      canvas.width = canvas.parentElement.clientWidth || 320;
+      canvas.height = canvas.parentElement.clientHeight || 96;
+      const ctx = canvas.getContext('2d');
+
+      const bufferLength = analyser.frequencyBinCount;
+      const timeData = new Uint8Array(bufferLength);
+      const freqData = new Uint8Array(bufferLength);
+
+      function frame() {
+        if (!analyser) return;
+        micAnimId = requestAnimationFrame(frame);
+
+        analyser.getByteTimeDomainData(timeData);
+        analyser.getByteFrequencyData(freqData);
+
+        // Low-end kick drum energy onset detector (20Hz - 140Hz)
+        let bassEnergy = 0;
+        for (let i = 1; i < 10; i++) bassEnergy += freqData[i];
+        bassEnergy /= 9;
+
+        const now = performance.now();
+        if (bassEnergy > 185 && (now - lastBeatTime) > 330) {
+          if (lastBeatTime > 0) {
+            const interval = now - lastBeatTime;
+            if (interval >= 350 && interval <= 750) {
+              beatIntervals.push(interval);
+              if (beatIntervals.length > 10) beatIntervals.shift();
+              if (beatIntervals.length >= 4) {
+                const avgMs = beatIntervals.reduce((a, b) => a + b, 0) / beatIntervals.length;
+                const measuredBpm = 60000 / avgMs;
+                const trueZeroBpm = measuredBpm / (1 + currentPitchOffset / 100);
+                setDetectedBpm(trueZeroBpm);
+              }
+            }
+          }
+          lastBeatTime = now;
+        }
+
+        // Draw waveform
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = bassEnergy > 185 ? '#f59e0b' : '#34d399';
+        ctx.beginPath();
+        const sliceWidth = canvas.width / bufferLength;
+        let x = 0;
+        for (let i = 0; i < bufferLength; i++) {
+          const v = timeData[i] / 128.0;
+          const y = (v * canvas.height) / 2;
+          if (i === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+          x += sliceWidth;
+        }
+        ctx.lineTo(canvas.width, canvas.height / 2);
+        ctx.stroke();
+      }
+      frame();
+    }
+
+    function handleTapTempo() {
+      const now = performance.now();
+      if (tapTimestamps.length > 0 && now - tapTimestamps[tapTimestamps.length - 1] > 2200) {
+        tapTimestamps = [];
+      }
+      tapTimestamps.push(now);
+      if (tapTimestamps.length > 8) tapTimestamps.shift();
+
+      if (tapTimestamps.length >= 2) {
+        let sum = 0;
+        for (let i = 1; i < tapTimestamps.length; i++) {
+          sum += tapTimestamps[i] - tapTimestamps[i - 1];
+        }
+        const avgInterval = sum / (tapTimestamps.length - 1);
+        const tappedBpm = 60000 / avgInterval;
+        const trueZeroBpm = tappedBpm / (1 + currentPitchOffset / 100);
+        setDetectedBpm(trueZeroBpm);
+      }
+    }
+
+    function setDetectedBpm(bpm) {
+      const clamped = Math.min(200, Math.max(65, bpm));
+      currentPressing.bpm = parseFloat(clamped.toFixed(1));
+      document.getElementById('detected-bpm-display').textContent = currentPressing.bpm.toFixed(1);
+      updatePitchSlider(currentPitchOffset);
+    }
+
+    function updatePitchSlider(val) {
+      currentPitchOffset = parseFloat(val) || 0;
+      const sign = currentPitchOffset > 0 ? '+' : '';
+      document.getElementById('pitch-offset-label').textContent = `${sign}${currentPitchOffset.toFixed(1)}%`;
+      document.getElementById('pitch-slider').value = currentPitchOffset;
+
+      const baseBpm = parseFloat(document.getElementById('detected-bpm-display').textContent) || 130.0;
+      const pitched = baseBpm * (1 + currentPitchOffset / 100);
+      document.getElementById('live-pitched-bpm').textContent = `Deck: ${pitched.toFixed(1)}`;
+      updateSummaryBpmKey();
+    }
+
+    function resetPitchSlider() {
+      updatePitchSlider(0);
+    }
+
+    function updateCurrentKey(newKey) {
+      currentPressing.key = newKey;
+      updateSummaryBpmKey();
+    }
+
+    function updateSummaryBpmKey() {
+      const bpm = document.getElementById('detected-bpm-display').textContent;
+      const key = document.getElementById('detected-key-select').value;
+      document.getElementById('summary-bpm-key').textContent = `${bpm} BPM • ${key}`;
+    }
+
+    // =========================================================================
+    // 9. DJ CRATE HARMONIC FILTERING, DISCOGS COLLECTION SYNC & EXPORTS
+    // =========================================================================
+    function getCompatibleCamelotKeys(targetKey) {
+      if (!targetKey || targetKey === 'ALL') return null;
+      const num = parseInt(targetKey.slice(0, -1), 10);
+      const letter = targetKey.slice(-1);
+      const prevNum = num === 1 ? 12 : num - 1;
+      const nextNum = num === 12 ? 1 : num + 1;
+      const oppositeLetter = letter === 'A' ? 'B' : 'A';
+      return new Set([
+        `${num}${letter}`,
+        `${prevNum}${letter}`,
+        `${nextNum}${letter}`,
+        `${num}${oppositeLetter}`
+      ]);
+    }
+
+    function renderCrate() {
+      const grid = document.getElementById('crate-records-grid');
+      if (!grid) return;
+
+      const query = (document.getElementById('crate-search').value || '').toLowerCase().trim();
+      const targetBpm = parseFloat(document.getElementById('filter-target-bpm').value);
+      const keyFilter = document.getElementById('filter-camelot-key').value;
+      const locFilter = document.getElementById('filter-location').value;
+      const compatibleKeys = getCompatibleCamelotKeys(keyFilter);
+
+      const filtered = djCrate.filter((rec) => {
+        if (query) {
+          const hay = `${rec.catno} ${rec.label} ${rec.artist} ${rec.title} ${rec.genre} ${rec.matrix}`.toLowerCase();
+          if (!hay.includes(query)) return false;
+        }
+        if (!isNaN(targetBpm) && targetBpm > 0) {
+          const recBpm = Number(rec.bpm) || 128;
+          const pctDiff = Math.abs((targetBpm - recBpm) / recBpm) * 100;
+          if (pctDiff > 8.0) return false;
+        }
+        if (compatibleKeys && !compatibleKeys.has(rec.key)) {
+          return false;
+        }
+        if (locFilter !== 'ALL' && !(rec.location || '').includes(locFilter)) {
+          return false;
+        }
+        return true;
+      });
+
+      if (!filtered.length) {
+        grid.innerHTML = `
+          <div class="col-span-full bg-booth-900 border border-booth-800 rounded-2xl p-8 text-center">
+            <i class="fa-solid fa-compact-disc text-slate-600 text-3xl mb-2"></i>
+            <p class="text-sm font-semibold text-slate-300">No vinyl records match your current harmonic/BPM filters.</p>
+            <p class="text-xs text-slate-500 mt-1">Clear filters or scan a new record to add it to your crate.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((rec) => {
+        const recBpm = Number(rec.bpm) || 128;
+        let pitchBadge = '';
+        if (!isNaN(targetBpm) && targetBpm > 0) {
+          const neededPitch = ((targetBpm - recBpm) / recBpm) * 100;
+          const sign = neededPitch > 0 ? '+' : '';
+          pitchBadge = `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-500/40 font-mono text-[11px] font-bold text-amber-300">Pitch ${sign}${neededPitch.toFixed(1)}%</span>`;
+        }
+
+        const tracksHtml = (rec.tracks || []).map(t => {
+          const ytQuery = `${rec.artist || ''} ${t.title || ''} ${rec.catno || ''}`.trim();
+          const ytUrl = t.youtubeId
+            ? `https://www.youtube.com/watch?v=${t.youtubeId}`
+            : `https://www.youtube.com/results?search_query=${encodeURIComponent(ytQuery)}`;
+          return `
+            <div class="flex items-center justify-between text-[11px] py-1.5 border-t border-booth-800/80 gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="font-mono font-bold text-amber-400">${escapeHtml(t.pos || 'A1')}</span>
+                <span class="text-slate-200 truncate">${escapeHtml(t.title || 'Untitled')}</span>
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <span class="font-mono text-slate-500">${t.startPct ?? 0}%–${t.endPct ?? 95}%</span>
+                <a href="${ytUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded bg-booth-850 hover:bg-red-950/60 border border-booth-700 text-red-400 font-mono text-[10px]">
+                  <i class="fa-brands fa-youtube"></i> YT
+                </a>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-booth-900 border border-booth-800 hover:border-booth-700 rounded-2xl p-4 shadow-lg flex flex-col justify-between transition">
+            <div>
+              <div class="flex items-start justify-between gap-2.5">
+                <div class="flex items-start gap-3 min-w-0">
+                  ${rec.coverUrl ? `<img src="${escapeHtml(rec.coverUrl)}" alt="" class="w-12 h-12 rounded-xl object-cover border border-booth-700 shrink-0 bg-booth-950" />` : `<div class="w-12 h-12 rounded-xl bg-booth-950 border border-booth-800 flex items-center justify-center shrink-0"><i class="fa-solid fa-record-vinyl text-amber-400 text-lg"></i></div>`}
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                      <span class="font-mono text-xs font-bold text-amber-400">${escapeHtml(rec.catno || 'VINYL')}</span>
+                      <span class="text-xs text-slate-400 truncate">• ${escapeHtml(rec.label || 'Unknown')}</span>
+                    </div>
+                    <h4 class="text-sm font-bold text-white truncate">${escapeHtml(rec.title || 'Untitled')}</h4>
+                    <p class="text-[11px] text-slate-400 mt-0.5">${escapeHtml(rec.genre || 'Electronic')} • ${escapeHtml(rec.rpm || '33 ⅓ RPM')}</p>
+                  </div>
+                </div>
+
+                <button onclick="removeCrateRecord('${escapeHtml(rec.id)}')" class="text-slate-500 hover:text-red-400 p-1 text-xs" title="Remove from Crate">
+                  <i class="fa-solid fa-trash-can"></i>
+                </button>
+              </div>
+
+              <!-- DJ Metrics & Location Badges -->
+              <div class="flex flex-wrap items-center gap-1.5 my-3">
+                <span class="px-2 py-0.5 rounded-md bg-booth-950 border border-booth-800 font-mono text-[11px] font-bold text-white">${recBpm.toFixed(1)} BPM</span>
+                <span class="px-2 py-0.5 rounded-md bg-booth-950 border border-booth-800 font-mono text-[11px] font-bold text-cyan-400">${escapeHtml(rec.key || '8A')}</span>
+                ${pitchBadge}
+                <span class="px-2 py-0.5 rounded-md bg-booth-850 border border-booth-700 text-[11px] text-slate-300">
+                  <i class="fa-solid fa-location-dot text-amber-400 mr-1"></i>${escapeHtml(rec.location || 'Crate')}
+                </span>
+              </div>
+
+              <!-- Groove Position & Tracklist -->
+              <div class="mt-2">
+                ${tracksHtml}
+              </div>
+            </div>
+
+            <div class="mt-3 pt-2.5 border-t border-booth-800 flex items-center justify-between text-[11px] font-mono text-slate-500">
+              <span class="truncate">Matrix: ${escapeHtml(rec.matrix || 'N/A')}</span>
+              <button onclick="loadCrateRecordIntoScanner('${escapeHtml(rec.id)}')" class="text-amber-400 hover:underline shrink-0 ml-2">
+                Load in Scanner →
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function removeCrateRecord(id) {
+      djCrate = djCrate.filter(r => r.id !== id);
+      persistCrate();
+      updateCrateBadge();
+      renderCrate();
+      showToast('Record removed from crate.', 'warn');
+    }
+
+    function loadCrateRecordIntoScanner(id) {
+      const rec = djCrate.find(r => r.id === id);
+      if (!rec) return;
+      uploadedImageObj = null;
+      currentPressing = JSON.parse(JSON.stringify(rec));
+      renderPressingDetails(currentPressing);
+      drawVinylCanvas();
+      switchView('scanner');
+      if (rec.discogsId) {
+        loadDiscogsReleaseDetails(rec.discogsId);
+      }
+    }
+
+    function exportCrateCSV() {
+      const headers = ['CatalogNumber', 'Label', 'Artist', 'Title', 'Genre', 'Year', 'RPM', 'BPM', 'CamelotKey', 'PhysicalLocation', 'Matrix', 'Tracklist'];
+      const rows = djCrate.map(r => {
+        const trackStr = (r.tracks || []).map(t => `${t.pos}:${t.title}`).join(' | ');
+        return [r.catno, r.label, r.artist, r.title, r.genre, r.year, r.rpm, r.bpm, r.key, r.location, r.matrix, trackStr]
+          .map(val => `"${String(val || '').replace(/"/g, '""')}"`)
+          .join(',');
+      });
+      const csv = [headers.join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      triggerDownload(blob, 'groovevault_rekordbox_crate.csv');
+      showToast('Exported Rekordbox / Serato CSV file.', 'success');
+    }
+
+    function exportCrateJSON() {
       const blob = new Blob([JSON.stringify(djCrate, null, 2)], { type: 'application/json;charset=utf-8;' });
       triggerDownload(blob, 'groovevault_vinyl_crate_backup.json');
       showToast('Exported JSON crate backup.', 'success');
     }
 
-    // 1-Tap Discogs Collection Sync (Auto-resolves username from token & imports vinyl releases)
+    function triggerDownload(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // 1-Tap Discogs Collection Sync
     async function syncDiscogsCollection() {
       if (!discogsToken) {
         toggleTokenDrawer();
@@ -47,7 +2042,6 @@
       label.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Authenticating...`;
 
       try {
-        // 1. Identify Discogs username via OAuth Identity endpoint
         const idResp = await fetch(`https://api.discogs.com/oauth/identity?token=${encodeURIComponent(discogsToken)}`, {
           headers: { 'Accept': 'application/vnd.discogs.v2.discogs+json' }
         });
@@ -60,7 +2054,6 @@
 
         label.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Syncing @${username}...`;
 
-        // 2. Fetch up to 100 most recently added items from user's "All" collection folder (folder 0)
         const colUrl = new URL(`https://api.discogs.com/users/${encodeURIComponent(username)}/collection/folders/0/releases`);
         colUrl.searchParams.set('per_page', '100');
         colUrl.searchParams.set('sort', 'added');
@@ -83,7 +2076,6 @@
           const relId = String(info.id || entry.id);
           if (!relId || existingIds.has(relId) || existingIds.has(`discogs-${relId}`)) continue;
 
-          // Keep Vinyl releases (or items without format specified)
           const formats = (info.formats || []).map(f => (f.name || '').toLowerCase());
           if (formats.length > 0 && !formats.some(f => f.includes('vinyl'))) continue;
 
@@ -104,7 +2096,7 @@
             label: labelName,
             origin: 'Discogs Sync',
             artist: artistName,
-            title: info.title || 'Untitled Pressing',
+            title: `${artistName} — ${info.title || 'Untitled Pressing'}`,
             genre,
             year: info.year ? String(info.year) : '----',
             rpm,
@@ -115,7 +2107,7 @@
             location: 'Kallax Shelf B2',
             coverUrl: info.thumb || info.cover_image || '',
             tracks: [
-              { pos: 'A1', title: `${info.title || 'Track A1'} (Tap in Scanner for full tracklist)`, duration: '--:--', startPct: 0, endPct: 94, bpm: 128.0, key: '8A', tag: 'Synced Vinyl' }
+              { pos: 'A1', title: `${info.title || 'Track A1'} (Tap "Load in Scanner" for full tracklist)`, duration: '--:--', startPct: 0, endPct: 94, bpm: 128.0, key: '8A', tag: 'Synced Vinyl' }
             ]
           });
           existingIds.add(`discogs-${relId}`);
@@ -139,8 +2131,8 @@
       }
     }
 
-    // Copy a clean, shareable DJ Gig Bag / Tracklist summary to clipboard (inspired by Plastic's shelf sharing)
-    async function copyShareableCrateList() {
+    // Copy shareable DJ Gig Bag / Tracklist summary to clipboard
+    function copyShareableCrateList() {
       if (!djCrate.length) {
         showToast('Your DJ Crate is empty.', 'warn');
         return;
@@ -148,14 +2140,42 @@
       const lines = [
         `GROOVEVAULT // DJ VINYL CRATE (${djCrate.length} Records)`,
         `----------------------------------------`,
-        ...djCrate.map((r, i) => `${i + 1}. [${r.catno}] ${r.artist} — ${r.title} (${r.label}) | ${r.bpm} BPM • ${r.key} • ${r.location}`)
+        ...djCrate.map((r, i) => `${i + 1}. [${r.catno}] ${r.title} (${r.label}) | ${r.bpm} BPM • ${r.key} • ${r.location}`)
       ];
       const text = lines.join('\n');
       try {
-        await navigator.clipboard.writeText(text);
-        showToast('Copied formatted DJ Crate list to clipboard!', 'success');
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        if (ok) {
+          showToast('Copied formatted DJ Crate list to clipboard!', 'success');
+        } else {
+          showToast('Could not copy list on this browser.', 'warn');
+        }
       } catch (e) {
         showToast('Could not access clipboard on this browser.', 'warn');
       }
     }
-// ... existing code ... -->
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    window.addEventListener('resize', () => {
+      drawVinylCanvas();
+      if (!micStream) drawIdleWaveform();
+    });
+  </script>
+</body>
+</html>
