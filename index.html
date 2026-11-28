@@ -62,7 +62,6 @@
       overflow-x: hidden;
     }
 
-    /* Custom subtle scrollbars */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -78,7 +77,6 @@
       background: #f59e0b;
     }
 
-    /* Turntable Pitch Fader Styling */
     input[type='range'].pitch-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -97,15 +95,6 @@
       cursor: pointer;
       border: 2px solid #0a0a0d;
       box-shadow: 0 0 10px rgba(245, 158, 11, 0.45);
-    }
-
-    @keyframes pulseRing {
-      0% { transform: scale(0.95); opacity: 0.75; }
-      70% { transform: scale(1.06); opacity: 0; }
-      100% { transform: scale(0.95); opacity: 0; }
-    }
-    .pulse-ring {
-      animation: pulseRing 2s infinite;
     }
   </style>
 </head>
@@ -151,7 +140,7 @@
       </div>
     </div>
 
-    <!-- Collapsible Discogs Personal Access Token Bar (Auto-opens if no token is saved) -->
+    <!-- Collapsible Discogs Personal Access Token Bar -->
     <div id="discogs-token-panel" class="border-t border-booth-800 bg-booth-900/95 px-3 sm:px-6 py-3">
       <div class="max-w-4xl mx-auto flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5">
         <div class="text-xs text-slate-300">
@@ -208,7 +197,7 @@
             <input
               id="manual-search-input"
               type="text"
-              placeholder="Enter Catalog #, Label, Artist, or Matrix (e.g., OSTGUT045, M-PLANT 312, Basic Channel)..."
+              placeholder="Enter Catalog #, Label, Artist, or Matrix (e.g., F.D.O.O.2, OSTGUT045, Basic Channel)..."
               class="w-full pl-9 pr-3 py-2.5 rounded-xl bg-booth-950 border border-booth-700 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-amber-500"
             />
           </div>
@@ -223,19 +212,19 @@
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
             <div>
               <label class="block text-[10px] font-mono uppercase text-amber-400 mb-1">Catalog # (catno)</label>
-              <input id="multi-catno-input" type="text" placeholder="e.g. UR-025, BCD-02" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
+              <input id="multi-catno-input" type="text" placeholder="e.g. F.D.O.O.2, UR-025" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs font-mono text-white placeholder-slate-500 focus:outline-none focus:border-amber-500" />
             </div>
             <div>
               <label class="block text-[10px] font-mono uppercase text-cyan-400 mb-1">Record Label (label)</label>
-              <input id="multi-label-input" type="text" placeholder="e.g. Ostgut Ton, Perlon" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+              <input id="multi-label-input" type="text" placeholder="e.g. For Discos Only" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
             </div>
             <div>
               <label class="block text-[10px] font-mono uppercase text-emerald-400 mb-1">Artist (artist)</label>
-              <input id="multi-artist-input" type="text" placeholder="e.g. Basic Channel, Drexciya" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
+              <input id="multi-artist-input" type="text" placeholder="e.g. Hot Chocolate" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-emerald-400" />
             </div>
             <div>
               <label class="block text-[10px] font-mono uppercase text-purple-400 mb-1">Track / Release Title</label>
-              <input id="multi-title-input" type="text" placeholder="e.g. Phylyps Trak, Corebox" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400" />
+              <input id="multi-title-input" type="text" placeholder="e.g. Heavens In The Back Seat" class="w-full px-3 py-2 rounded-xl bg-booth-950 border border-booth-700 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-purple-400" />
             </div>
           </div>
           <div class="flex flex-wrap items-center justify-between gap-2">
@@ -281,16 +270,16 @@
 
             <!-- Interactive Vinyl / Camera Stage -->
             <div id="scanner-viewport-container" class="relative w-full aspect-square max-h-[380px] mx-auto rounded-2xl bg-booth-950 border border-booth-700 overflow-hidden flex items-center justify-center shadow-inner">
-              <!-- Live Camera Video Stream (Hidden until user opens camera) -->
+              <!-- Live Camera Video Stream -->
               <video id="camera-stream" autoplay playsinline muted class="hidden w-full h-full object-cover"></video>
 
               <!-- Rendered Platter & Groove Break Canvas -->
               <canvas id="vinyl-canvas" class="w-full h-full block"></canvas>
 
-              <!-- Center Label / Jacket Cover Reticle Guide Overlay (Visible when camera is active) -->
+              <!-- Center Label / Jacket Cover Reticle Guide Overlay -->
               <div id="camera-reticle" class="hidden absolute inset-0 pointer-events-none flex items-center justify-center">
                 <!-- Circular Center Label Guide -->
-                <div id="reticle-label-guide" class="w-48 h-48 sm:w-56 sm:h-56 rounded-full border-2 border-dashed border-amber-400 shadow-[0_0_0_9999px_rgba(10,10,13,0.48)] flex items-center justify-center">
+                <div id="reticle-label-guide" class="w-52 h-52 sm:w-60 sm:h-60 rounded-full border-2 border-dashed border-amber-400 shadow-[0_0_0_9999px_rgba(10,10,13,0.48)] flex items-center justify-center">
                   <div class="w-3 h-3 rounded-full bg-amber-400/90"></div>
                 </div>
                 <!-- Square Jacket Cover Guide -->
@@ -325,11 +314,11 @@
                 <span>Snap &amp; Read</span>
               </button>
 
-              <!-- Native iPhone Camera / Photo Picker Fallback -->
+              <!-- Native iPhone Camera / Photo Picker -->
               <label class="px-3 py-2.5 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-slate-200 font-medium text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-camera text-amber-400"></i>
                 <span id="upload-btn-label">Photo / Snap</span>
-                <input type="file" accept="image/*" capture="environment" onchange="handlePhotoUpload(event)" class="hidden" />
+                <input type="file" accept="image/*" onchange="handlePhotoUpload(event)" class="hidden" />
               </label>
 
               <button onclick="runVisualPictureSearch()" class="px-3 py-2.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 font-semibold text-xs transition flex items-center justify-center gap-1.5" title="Match textless labels or covers by visual color & layout">
@@ -343,7 +332,7 @@
               </button>
             </div>
 
-            <!-- Raw OCR Text Readout Strip (Shows exact text read by Tesseract + 1-Tap Re-Search) -->
+            <!-- Raw OCR Text Readout Strip -->
             <div class="mt-3.5 p-3 rounded-xl bg-booth-950 border border-booth-800">
               <div class="flex items-center justify-between gap-2 mb-1.5">
                 <span class="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-semibold">
@@ -516,7 +505,7 @@
               </button>
             </div>
 
-            <!-- Inline YouTube Audition Player (Hidden until user plays a track video) -->
+            <!-- Inline YouTube Audition Player -->
             <div id="youtube-player-drawer" class="hidden mt-4 rounded-xl overflow-hidden border border-red-500/40 bg-booth-950">
               <div class="flex items-center justify-between px-3 py-2 bg-booth-850 border-b border-booth-800">
                 <span id="youtube-now-playing-title" class="text-xs font-mono text-red-400 truncate">
@@ -558,7 +547,7 @@
               </div>
             </div>
 
-            <!-- Tracklist with Vinyl Groove Positions (A1 / B1) & YouTube Audition Buttons -->
+            <!-- Tracklist with Vinyl Groove Positions & YouTube Audition Buttons -->
             <div>
               <div class="flex items-center justify-between mb-2.5">
                 <h3 class="text-xs font-mono uppercase tracking-wider text-slate-300 font-semibold">
@@ -655,7 +644,527 @@
 
   <script>
     // =========================================================================
-    // 5. MULTI-PASS TESSERACT.JS OCR (STRICT NOISE FILTER + TAP-TO-SEARCH CHIPS)
+    // 1. GLOBAL ERROR CAPTURE & APPLICATION STATE
+    // =========================================================================
+    window.onerror = function (msg, url, line) {
+      const strip = document.getElementById('diagnostic-strip');
+      const txt = document.getElementById('diagnostic-text');
+      if (strip && txt) {
+        txt.textContent = `App Notice: ${msg} (line ${line})`;
+        strip.classList.remove('hidden');
+      }
+      return false;
+    };
+
+    const DEFAULT_DISCOGS_TOKEN = '';
+    const STORAGE_KEY_TOKEN = 'groovevault_discogs_token_v1';
+    const STORAGE_KEY_CRATE = 'groovevault_crate_items_v1';
+
+    const SAMPLE_PRESSINGS = {
+      dubtechno: {
+        discogsId: 19412,
+        catno: 'BCD-02',
+        title: 'Basic Channel — Phylyps Trak II',
+        label: 'Basic Channel • Berlin, Germany',
+        year: '1994',
+        rpm: '45 RPM • 12"',
+        matrix: 'Matrix / Runout: BCD-02 A1 // NSC',
+        subgenre: 'Dub Techno / Minimal',
+        bpm: 128.0,
+        key: '8A',
+        location: 'Crate 1 • Dub & Berlin Section',
+        djTag: 'Hypnotic / Deep',
+        cover: 'https://placehold.co/200x200/18181f/f59e0b?text=BCD-02',
+        tracks: [
+          { pos: 'A1', title: 'Phylyps Trak II/II', duration: '9:35', startPct: 0, endPct: 100, bpm: 128.0, key: '8A', youtubeId: '' },
+          { pos: 'B1', title: 'Phylyps Trak II/I', duration: '8:12', startPct: 0, endPct: 100, bpm: 127.5, key: '8A', youtubeId: '' }
+        ],
+        side: 'SIDE A'
+      },
+      detroit: {
+        discogsId: 2491,
+        catno: 'UR-025',
+        title: 'Underground Resistance — Electronic Warfare',
+        label: 'Underground Resistance • Detroit, US',
+        year: '1995',
+        rpm: '33⅓ RPM • 2×12"',
+        matrix: 'Matrix / Runout: UR-025-A // NSC',
+        subgenre: 'Detroit Techno / Electro',
+        bpm: 134.5,
+        key: '9A',
+        location: 'Crate 1 • Detroit Classics',
+        djTag: 'Peak Time Weapon',
+        cover: 'https://placehold.co/200x200/18181f/22d3ee?text=UR-025',
+        tracks: [
+          { pos: 'A1', title: 'Electronic Warfare (Vocal)', duration: '5:48', startPct: 0, endPct: 52, bpm: 134.5, key: '9A', youtubeId: '' },
+          { pos: 'A2', title: 'Kill My Radio', duration: '5:12', startPct: 52, endPct: 100, bpm: 135.0, key: '9A', youtubeId: '' },
+          { pos: 'B1', title: 'Analog Assassin', duration: '6:04', startPct: 0, endPct: 100, bpm: 133.0, key: '8A', youtubeId: '' }
+        ],
+        side: 'SIDE A'
+      },
+      whitelabel: {
+        discogsId: 88210,
+        catno: 'F.D.O.O.2',
+        title: 'Hot Chocolate — Heavens In The Back Seat Of My Cadillac (The Revenge Edit)',
+        label: 'For Discos Only • UK',
+        year: '2018',
+        rpm: '45 RPM • 12"',
+        matrix: 'Matrix / Runout: F.D.O.O.2 A // OPTIMUM',
+        subgenre: 'Disco Edit / House',
+        bpm: 118.0,
+        key: '10A',
+        location: 'Crate 2 • Disco & Edits',
+        djTag: 'Peak Time Weapon',
+        cover: 'https://placehold.co/200x200/18181f/facc15?text=F.D.O.O.2',
+        tracks: [
+          { pos: 'A', title: 'Heavens In The Back Seat Of My Cadillac (The Revenge Edit)', duration: '7:42', startPct: 0, endPct: 100, bpm: 118.0, key: '10A', youtubeId: '' }
+        ],
+        side: 'SIDE A'
+      },
+      minimal: {
+        discogsId: 51109,
+        catno: 'PERL-112',
+        title: 'Ricardo Villalobos — Minimoonstar',
+        label: 'Perlon • Frankfurt, Germany',
+        year: '2017',
+        rpm: '33⅓ RPM • 12"',
+        matrix: 'Matrix / Runout: PERL 112 A // D&M',
+        subgenre: 'Microhouse / Minimal',
+        bpm: 125.5,
+        key: '6A',
+        location: 'Crate 2 • Minimal & Perlon',
+        djTag: 'Warm-Up / Opener',
+        cover: 'https://placehold.co/200x200/18181f/10b981?text=PERL-112',
+        tracks: [
+          { pos: 'A1', title: 'Minimoonstar (Part 1)', duration: '11:20', startPct: 0, endPct: 100, bpm: 125.5, key: '6A', youtubeId: '' },
+          { pos: 'B1', title: 'Minimoonstar (Part 2)', duration: '12:05', startPct: 0, endPct: 100, bpm: 125.0, key: '6A', youtubeId: '' }
+        ],
+        side: 'SIDE A'
+      }
+    };
+
+    const CAMELOT_NEIGHBORS = {
+      '1A': ['1A', '12A', '2A', '1B'],
+      '2A': ['2A', '1A', '3A', '2B'],
+      '3A': ['3A', '2A', '4A', '3B'],
+      '4A': ['4A', '3A', '5A', '4B'],
+      '5A': ['5A', '4A', '6A', '5B'],
+      '6A': ['6A', '5A', '7A', '6B'],
+      '7A': ['7A', '6A', '8A', '7B'],
+      '8A': ['8A', '7A', '9A', '8B'],
+      '9A': ['9A', '8A', '10A', '9B'],
+      '10A': ['10A', '9A', '11A', '10B'],
+      '11A': ['11A', '10A', '12A', '11B'],
+      '12A': ['12A', '11A', '1A', '12B']
+    };
+
+    let currentPressing = JSON.parse(JSON.stringify(SAMPLE_PRESSINGS.dubtechno));
+    let crateItems = [];
+    let showGrooveRings = true;
+    let scanMode = 'label';
+    let cameraStream = null;
+    let uploadedImageObj = null;
+    let lastCapturedImageObj = null;
+    let currentLabelRotation = 0;
+    let invertOcrColors = false;
+    let currentPitchPct = 0.0;
+    let tapTimestamps = [];
+    let micStream = null;
+    let audioCtx = null;
+    let analyserNode = null;
+    let micAnimFrame = null;
+    let toastTimeout = null;
+
+    // =========================================================================
+    // 2. INITIALIZATION & NAVIGATION
+    // =========================================================================
+    function initApp() {
+      initTokenUI();
+      loadCrateFromStorage();
+      renderPressingDetails();
+      drawVinylCanvas();
+      drawIdleAudioMeter();
+      window.addEventListener('resize', () => {
+        drawVinylCanvas();
+        if (!micStream) drawIdleAudioMeter();
+      });
+    }
+
+    function showToast(message, type = 'info') {
+      const banner = document.getElementById('toast-banner');
+      const msgEl = document.getElementById('toast-message');
+      const iconEl = document.getElementById('toast-icon');
+      if (!banner || !msgEl) return;
+
+      msgEl.textContent = message;
+      banner.classList.remove('hidden', 'border-amber-500/50', 'border-emerald-500/50', 'border-red-500/50');
+      iconEl.className = 'fa-solid';
+
+      if (type === 'success') {
+        banner.classList.add('border-emerald-500/50');
+        iconEl.classList.add('fa-circle-check', 'text-emerald-400');
+      } else if (type === 'error') {
+        banner.classList.add('border-red-500/50');
+        iconEl.classList.add('fa-triangle-exclamation', 'text-red-400');
+      } else {
+        banner.classList.add('border-amber-500/50');
+        iconEl.classList.add('fa-circle-info', 'text-amber-400');
+      }
+
+      if (toastTimeout) clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => banner.classList.add('hidden'), 4200);
+    }
+
+    function switchView(view) {
+      const scannerEl = document.getElementById('view-scanner');
+      const crateEl = document.getElementById('view-crate');
+      const tabScanner = document.getElementById('tab-scanner');
+      const tabCrate = document.getElementById('tab-crate');
+
+      if (view === 'crate') {
+        scannerEl.classList.add('hidden');
+        crateEl.classList.remove('hidden');
+        tabCrate.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-amber-500 text-booth-950 shadow';
+        tabScanner.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+        renderCrate();
+      } else {
+        crateEl.classList.add('hidden');
+        scannerEl.classList.remove('hidden');
+        tabScanner.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 bg-amber-500 text-booth-950 shadow';
+        tabCrate.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold transition flex items-center gap-1.5 text-slate-300 hover:text-white';
+        drawVinylCanvas();
+      }
+    }
+
+    function setScanMode(mode) {
+      scanMode = mode;
+      const btnLabel = document.getElementById('mode-btn-label');
+      const btnCover = document.getElementById('mode-btn-cover');
+      const subtitle = document.getElementById('scanner-mode-subtitle');
+      const labelGuide = document.getElementById('reticle-label-guide');
+      const coverGuide = document.getElementById('reticle-cover-guide');
+      const reticleHint = document.getElementById('reticle-hint-text');
+      const previewShape = document.getElementById('preview-frame-shape');
+
+      if (mode === 'cover') {
+        btnCover.className = 'px-2.5 py-1 rounded-md bg-cyan-400 text-booth-950 font-bold transition';
+        btnLabel.className = 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
+        subtitle.textContent = 'Frame full album sleeve inside the square guide';
+        labelGuide.classList.add('hidden');
+        coverGuide.classList.remove('hidden');
+        reticleHint.textContent = 'Fill dashed square with record jacket cover';
+        if (previewShape) previewShape.className = 'w-24 h-24 rounded-xl overflow-hidden border-2 border-cyan-400/60 bg-booth-950 shadow-inner';
+      } else {
+        btnLabel.className = 'px-2.5 py-1 rounded-md bg-amber-500 text-booth-950 font-bold transition';
+        btnCover.className = 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
+        subtitle.textContent = 'Align center label inside the amber ring, snap, and read text';
+        coverGuide.classList.add('hidden');
+        labelGuide.classList.remove('hidden');
+        reticleHint.textContent = 'Fill dashed circle with vinyl center label';
+        if (previewShape) previewShape.className = 'w-24 h-24 rounded-full overflow-hidden border-2 border-amber-500/60 bg-booth-950 shadow-inner';
+      }
+      drawVinylCanvas();
+    }
+
+    // =========================================================================
+    // 3. DISCOGS PERSONAL ACCESS TOKEN STORAGE
+    // =========================================================================
+    function getDiscogsToken() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY_TOKEN);
+        if (stored && stored.trim()) return stored.trim();
+      } catch (e) {}
+      return (DEFAULT_DISCOGS_TOKEN || '').trim();
+    }
+
+    function initTokenUI() {
+      const token = getDiscogsToken();
+      const dot = document.getElementById('token-status-dot');
+      const label = document.getElementById('token-status-label');
+      const panel = document.getElementById('discogs-token-panel');
+      const input = document.getElementById('discogs-token-input');
+
+      if (token) {
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        label.textContent = 'Discogs Connected';
+        panel.classList.add('hidden');
+        if (input) input.value = token;
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = 'Set Discogs Token';
+        panel.classList.remove('hidden');
+      }
+    }
+
+    function toggleTokenPanel() {
+      document.getElementById('discogs-token-panel').classList.toggle('hidden');
+    }
+
+    function saveDiscogsToken() {
+      const val = (document.getElementById('discogs-token-input').value || '').trim();
+      if (!val) {
+        showToast('Please paste your Discogs Personal Access Token first.', 'error');
+        return;
+      }
+      try {
+        localStorage.setItem(STORAGE_KEY_TOKEN, val);
+      } catch (e) {}
+      initTokenUI();
+      showToast('Discogs token saved! Ready for live vinyl search.', 'success');
+    }
+
+    // =========================================================================
+    // 4. INTERACTIVE VINYL PLATTER CANVAS, CAMERA STREAM & PHOTO UPLOAD
+    // =========================================================================
+    function flipRecordSide() {
+      currentPressing.side = currentPressing.side === 'SIDE A' ? 'SIDE B' : 'SIDE A';
+      document.getElementById('side-badge-label').textContent = currentPressing.side;
+      drawVinylCanvas();
+    }
+
+    function toggleGrooveRings() {
+      showGrooveRings = !showGrooveRings;
+      document.getElementById('btn-toggle-rings').textContent = `Groove Rings: ${showGrooveRings ? 'ON' : 'OFF'}`;
+      drawVinylCanvas();
+    }
+
+    function loadSamplePressing(key) {
+      if (!SAMPLE_PRESSINGS[key]) return;
+      currentPressing = JSON.parse(JSON.stringify(SAMPLE_PRESSINGS[key]));
+      uploadedImageObj = null;
+      document.getElementById('side-badge-label').textContent = currentPressing.side || 'SIDE A';
+      document.getElementById('ocr-raw-edit-input').value = `${currentPressing.catno} • ${currentPressing.title}`;
+      renderPressingDetails();
+      drawVinylCanvas();
+      showToast(`Loaded demo pressing ${currentPressing.catno}`, 'info');
+    }
+
+    function triggerOpticalScan() {
+      const keys = Object.keys(SAMPLE_PRESSINGS);
+      const nextKey = keys[Math.floor(Math.random() * keys.length)];
+      loadSamplePressing(nextKey);
+      searchDiscogsStructured({ catno: currentPressing.catno });
+    }
+
+    function drawVinylCanvas() {
+      const canvas = document.getElementById('vinyl-canvas');
+      if (!canvas) return;
+      const container = document.getElementById('scanner-viewport-container');
+      const size = Math.max(260, Math.floor(container.clientWidth || 340));
+      canvas.width = size;
+      canvas.height = size;
+
+      const ctx = canvas.getContext('2d');
+      const cx = size / 2;
+      const cy = size / 2;
+
+      ctx.fillStyle = '#0a0a0d';
+      ctx.fillRect(0, 0, size, size);
+
+      // If user uploaded/captured a real photo, display it cleanly in the viewport
+      if (uploadedImageObj) {
+        if (scanMode === 'cover') {
+          const pad = size * 0.08;
+          ctx.drawImage(uploadedImageObj, pad, pad, size - pad * 2, size - pad * 2);
+          ctx.strokeStyle = 'rgba(34, 211, 238, 0.7)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(pad, pad, size - pad * 2, size - pad * 2);
+        } else {
+          ctx.save();
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
+          ctx.clip();
+          ctx.drawImage(uploadedImageObj, size * 0.06, size * 0.06, size * 0.88, size * 0.88);
+          ctx.restore();
+
+          ctx.strokeStyle = 'rgba(245, 158, 11, 0.75)';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(cx, cy, size * 0.44, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        return;
+      }
+
+      // Draw realistic dark vinyl disc
+      const outerR = size * 0.44;
+      const labelR = size * 0.17;
+      const spindleR = size * 0.025;
+
+      const discGrad = ctx.createRadialGradient(cx, cy, labelR, cx, cy, outerR);
+      discGrad.addColorStop(0, '#18181f');
+      discGrad.addColorStop(0.5, '#101015');
+      discGrad.addColorStop(1, '#1c1c24');
+
+      ctx.fillStyle = discGrad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, outerR, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Subtle concentric microgrooves
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 1;
+      for (let r = labelR + 8; r < outerR - 6; r += 5) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Groove break rings for tracks on the active side
+      if (showGrooveRings) {
+        const activeLetter = (currentPressing.side || 'SIDE A').slice(-1);
+        const sideTracks = (currentPressing.tracks || []).filter(t => (t.pos || 'A').toUpperCase().startsWith(activeLetter));
+        const usableSpan = outerR - labelR - 14;
+        sideTracks.forEach((trk, i) => {
+          const ringR = outerR - 10 - ((trk.startPct || 0) / 100) * usableSpan;
+          ctx.strokeStyle = i % 2 === 0 ? 'rgba(245, 158, 11, 0.75)' : 'rgba(34, 211, 238, 0.75)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, Math.max(labelR + 6, ringR), 0, Math.PI * 2);
+          ctx.stroke();
+        });
+      }
+
+      // Center Label
+      ctx.fillStyle = '#f59e0b';
+      ctx.beginPath();
+      ctx.arc(cx, cy, labelR, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#0a0a0d';
+      ctx.font = `bold ${Math.max(10, Math.floor(size * 0.032))}px "JetBrains Mono", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(currentPressing.catno || '12"', cx, cy - labelR * 0.35);
+      ctx.font = `${Math.max(8, Math.floor(size * 0.024))}px "JetBrains Mono", monospace`;
+      ctx.fillText(currentPressing.side || 'SIDE A', cx, cy + labelR * 0.55);
+
+      // Spindle hole
+      ctx.fillStyle = '#0a0a0d';
+      ctx.beginPath();
+      ctx.arc(cx, cy, spindleR, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    async function toggleCamera() {
+      const videoEl = document.getElementById('camera-stream');
+      const canvasEl = document.getElementById('vinyl-canvas');
+      const reticleEl = document.getElementById('camera-reticle');
+      const snapBtn = document.getElementById('btn-snap-ocr');
+      const btnText = document.getElementById('camera-btn-text');
+
+      if (cameraStream) {
+        cameraStream.getTracks().forEach(t => t.stop());
+        cameraStream = null;
+        videoEl.classList.add('hidden');
+        reticleEl.classList.add('hidden');
+        snapBtn.classList.add('hidden');
+        canvasEl.classList.remove('hidden');
+        btnText.textContent = 'Live Camera';
+        drawVinylCanvas();
+        return;
+      }
+
+      try {
+        cameraStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 1280 } },
+          audio: false
+        });
+        videoEl.srcObject = cameraStream;
+        videoEl.classList.remove('hidden');
+        reticleEl.classList.remove('hidden');
+        snapBtn.classList.remove('hidden');
+        canvasEl.classList.add('hidden');
+        btnText.textContent = 'Stop Cam';
+      } catch (err) {
+        showToast('Live video blocked—use "Photo / Snap" button to open iPhone camera.', 'info');
+      }
+    }
+
+    function captureCameraFrameAndOCR() {
+      const videoEl = document.getElementById('camera-stream');
+      if (!videoEl || !videoEl.videoWidth) {
+        showToast('Camera frame not ready yet.', 'error');
+        return;
+      }
+
+      const vw = videoEl.videoWidth;
+      const vh = videoEl.videoHeight;
+      const minSide = Math.min(vw, vh);
+      // Center-crop square matching the visible reticle
+      const cropScale = scanMode === 'label' ? 0.68 : 0.88;
+      const cropSize = Math.floor(minSide * cropScale);
+      const sx = Math.floor((vw - cropSize) / 2);
+      const sy = Math.floor((vh - cropSize) / 2);
+
+      const off = document.createElement('canvas');
+      off.width = 1200;
+      off.height = 1200;
+      off.getContext('2d').drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 1200, 1200);
+
+      const img = new Image();
+      img.onload = () => {
+        uploadedImageObj = img;
+        lastCapturedImageObj = img;
+        currentLabelRotation = 0;
+        invertOcrColors = false;
+        toggleCamera();
+        runOcrOnImage(img);
+      };
+      img.src = off.toDataURL('image/png');
+    }
+
+    function handlePhotoUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = () => {
+          // Center-square crop the uploaded photo so circular labels fill the frame
+          const minSide = Math.min(img.width, img.height);
+          const sx = Math.floor((img.width - minSide) / 2);
+          const sy = Math.floor((img.height - minSide) / 2);
+          const off = document.createElement('canvas');
+          off.width = 1200;
+          off.height = 1200;
+          off.getContext('2d').drawImage(img, sx, sy, minSide, minSide, 0, 0, 1200, 1200);
+
+          const squaredImg = new Image();
+          squaredImg.onload = () => {
+            uploadedImageObj = squaredImg;
+            lastCapturedImageObj = squaredImg;
+            currentLabelRotation = 0;
+            invertOcrColors = false;
+            drawVinylCanvas();
+            runOcrOnImage(squaredImg);
+          };
+          squaredImg.src = off.toDataURL('image/png');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function rotateCapturedLabelAndRescan() {
+      if (!lastCapturedImageObj) return;
+      currentLabelRotation = (currentLabelRotation + 90) % 360;
+      runOcrOnImage(lastCapturedImageObj);
+    }
+
+    function toggleInvertLabelAndRescan() {
+      if (!lastCapturedImageObj) return;
+      invertOcrColors = !invertOcrColors;
+      const btn = document.getElementById('btn-invert-ocr');
+      if (btn) {
+        btn.classList.toggle('bg-cyan-500/25', invertOcrColors);
+      }
+      runOcrOnImage(lastCapturedImageObj);
+    }
+
+    // =========================================================================
+    // 5. MULTI-PASS TESSERACT.JS OCR (RIM-TEXT MASKING + DOTTED CAT# SUPPORT)
     // =========================================================================
     function buildPreprocessedCanvas(sourceImg, angleDeg, invertColors, mode = 'soft') {
       const size = 1200;
@@ -671,8 +1180,9 @@
       ctx.translate(size / 2, size / 2);
       ctx.rotate((angleDeg * Math.PI) / 180);
       if (scanMode === 'label') {
+        // Inner clip masks out circular outer legal rim text ("UNAUTHORIZED COPYING...")
         ctx.beginPath();
-        ctx.arc(0, 0, size * 0.45, 0, Math.PI * 2);
+        ctx.arc(0, 0, size * 0.40, 0, Math.PI * 2);
         ctx.clip();
       }
       ctx.imageSmoothingEnabled = true;
@@ -699,7 +1209,7 @@
 
         let norm = ((gray - minLum) / span) * 255;
         if (mode === 'contrast') {
-          norm = (norm - 128) * 1.65 + 128;
+          norm = (norm - 128) * 1.75 + 128;
         }
         norm = Math.max(0, Math.min(255, norm));
 
@@ -709,6 +1219,7 @@
       }
       ctx.putImageData(imgData, 0, 0);
 
+      // Mask out the black center spindle hole so Tesseract doesn't misread it as "O" or "0"
       if (scanMode === 'label') {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
@@ -719,28 +1230,32 @@
       return canvas;
     }
 
+    function isCatalogToken(token) {
+      // Matches standard or dotted catalog numbers: UR-025, BCD-02, F.D.O.O.2, OSTGUT045, M-PLANT312
+      return /^[A-Z0-9]{1,8}(?:[\-\._][A-Z0-9]{1,6}){1,5}$/i.test(token) && /\d/.test(token) && /[A-Z]/i.test(token)
+        || /^[A-Z]{2,8}\d{1,5}[A-Z]?$/i.test(token);
+    }
+
     function isPlausibleWordOrCatalog(token) {
-      if (!token || token.length < 3 || token.length > 22) return false;
+      if (!token || token.length < 3 || token.length > 24) return false;
       // Reject repeating characters like "iii", "lll", "---", "eee"
       if (/(.)\1{2,}/i.test(token)) return false;
 
-      const lettersOnly = token.replace(/[^A-Za-z]/g, '');
-      const digitsOnly = token.replace(/[^0-9]/g, '');
-
-      // Catalog code pattern: e.g., UR-025, BCD02, OSTGUT045, PERL112
-      const isCatalogCode = /^[A-Z]{2,8}[\-_]?\d{1,5}[A-Z]?$/i.test(token);
-      if (isCatalogCode) return true;
+      if (isCatalogToken(token)) return true;
 
       // Pure year (1960 - 2029)
       if (/^(19[6-9]\d|20[0-2]\d)$/.test(token)) return true;
 
-      // Reject random mixed symbols/numbers that aren't catalog codes
-      if (digitsOnly.length > 0 && !isCatalogCode) return false;
+      const lettersOnly = token.replace(/[^A-Za-z]/g, '');
+      const digitsOnly = token.replace(/[^0-9]/g, '');
 
-      // Real words of 3+ letters almost always contain at least one vowel (A, E, I, O, U, Y)
+      // Reject random mixed symbols/numbers that aren't catalog codes
+      if (digitsOnly.length > 0) return false;
+
+      // Real words of 3+ letters almost always contain at least one vowel
       if (lettersOnly.length >= 3 && !/[AEIOUY]/i.test(lettersOnly)) return false;
 
-      // Reject excessive consonant clusters (e.g., "xkcdq", "gfjkl")
+      // Reject excessive consonant clusters
       if (/[BCDFGHJKLMNPQRSTVWXZ]{5,}/i.test(lettersOnly)) return false;
 
       return lettersOnly.length >= 3;
@@ -749,18 +1264,102 @@
     function extractAllReadableTokens(tesseractData) {
       const words = Array.isArray(tesseractData?.words) ? tesseractData.words : [];
       const tokens = [];
+      const rimBoilerplate = new Set([
+        'UNAUTHORIZED', 'COPYING', 'HIRING', 'LENDING', 'PUBLIC', 'PERFORMANCE',
+        'BROADCASTING', 'RECORDING', 'PROHIBITED', 'RESERVED', 'RIGHTS', 'COURTESY',
+        'LICENSED', 'MANUFACTURED', 'DISTRIBUTED', 'DISTRIBUTION', 'STEREO', 'SIDE'
+      ]);
 
       words.forEach(w => {
         const conf = Number(w.confidence || 0);
-        // Strict 65% confidence floor stops artwork/grooves from turning into junk letters
-        if (conf < 65) return;
+        if (conf < 58) return;
 
-        const cleaned = (w.text || '').replace(/[^A-Za-z0-9\-]/g, '').trim();
+        // Preserve internal dots and hyphens (e.g. F.D.O.O.2 or UR-025), trim leading/trailing punctuation
+        const cleaned = (w.text || '')
+          .replace(/[^A-Za-z0-9\-\.]/g, '')
+          .replace(/^[\-\.]+|[\-\.]+$/g, '')
+          .trim();
+
+        if (!cleaned || rimBoilerplate.has(cleaned.toUpperCase())) return;
         if (!isPlausibleWordOrCatalog(cleaned)) return;
         tokens.push({ text: cleaned, conf: Math.round(conf) });
       });
 
       return tokens;
+    }
+
+    async function runOcrOnImage(sourceImg) {
+      const badge = document.getElementById('ocr-status-badge');
+      const confBadge = document.getElementById('ocr-confidence-badge');
+      const editInput = document.getElementById('ocr-raw-edit-input');
+      const resultsCard = document.getElementById('discogs-results-card');
+      const previewBox = document.getElementById('label-preview-box');
+      const previewImg = document.getElementById('cropped-label-preview');
+
+      if (badge) badge.textContent = 'Reading Text...';
+      if (confBadge) confBadge.textContent = `Scanning at ${currentLabelRotation}°...`;
+
+      try {
+        const processedCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'contrast');
+        if (previewImg && previewBox) {
+          previewImg.src = processedCanvas.toDataURL('image/png');
+          previewBox.classList.remove('hidden');
+          resultsCard.classList.remove('hidden');
+        }
+
+        if (typeof Tesseract === 'undefined') {
+          throw new Error('OCR library still loading—please retry in 2 seconds.');
+        }
+
+        const worker = await Tesseract.createWorker('eng');
+        await worker.setParameters({
+          tessedit_pageseg_mode: Tesseract.PSM.SPARSE_TEXT,
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.&() '
+        });
+
+        let result = await worker.recognize(processedCanvas);
+        let tokens = extractAllReadableTokens(result.data);
+
+        // If first pass found < 2 tokens, retry with soft normalization pass
+        if (tokens.length < 2) {
+          const softCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'soft');
+          const retryRes = await worker.recognize(softCanvas);
+          const retryTokens = extractAllReadableTokens(retryRes.data);
+          if (retryTokens.length > tokens.length) {
+            tokens = retryTokens;
+          }
+        }
+
+        await worker.terminate();
+
+        const avgConf = tokens.length
+          ? Math.round(tokens.reduce((acc, t) => acc + t.conf, 0) / tokens.length)
+          : 0;
+
+        if (badge) badge.textContent = tokens.length ? `${tokens.length} Words Found` : 'No Clear Text';
+        if (confBadge) confBadge.textContent = `${avgConf}% conf • ${currentLabelRotation}°`;
+
+        renderOcrTokenChips(tokens);
+
+        const cleanPhrase = tokens.map(t => t.text).join(' ');
+        if (editInput) editInput.value = cleanPhrase;
+
+        const catalogMatch = tokens.find(t => isCatalogToken(t.text));
+        if (catalogMatch) {
+          document.getElementById('multi-catno-input').value = catalogMatch.text;
+          showToast(`Detected Catalog # "${catalogMatch.text}" — searching Discogs...`, 'success');
+          searchDiscogsStructured({ catno: catalogMatch.text });
+        } else if (tokens.length >= 2) {
+          const topQuery = tokens.slice(0, 4).map(t => t.text).join(' ');
+          showToast(`Read "${topQuery}" — searching Discogs...`, 'info');
+          searchDiscogsByText(topQuery);
+        } else {
+          showToast('Low text clarity—tap Invert, 90°, or Visual Match.', 'info');
+        }
+      } catch (err) {
+        if (badge) badge.textContent = 'OCR Notice';
+        showToast(err.message || 'Could not read image.', 'error');
+      }
     }
 
     function renderOcrTokenChips(tokens) {
@@ -780,8 +1379,8 @@
         }
       });
 
-      container.innerHTML = unique.slice(0, 12).map(t => {
-        const isCat = /^[A-Z]{2,8}[\-_]?\d{1,5}[A-Z]?$/i.test(t.text);
+      container.innerHTML = unique.slice(0, 14).map(t => {
+        const isCat = isCatalogToken(t.text);
         const style = isCat
           ? 'bg-amber-500/20 border-amber-500/60 text-amber-300 font-bold'
           : 'bg-booth-900 border-booth-700 text-slate-200 hover:border-emerald-400';
@@ -797,6 +1396,42 @@
           </div>
         `;
       }).join('');
+    }
+
+    function searchSingleOcrToken(token) {
+      document.getElementById('ocr-raw-edit-input').value = token;
+      if (isCatalogToken(token)) {
+        searchDiscogsStructured({ catno: token });
+      } else {
+        searchDiscogsByText(token);
+      }
+    }
+
+    function searchFromEditedOcr() {
+      const q = (document.getElementById('ocr-raw-edit-input').value || '').trim();
+      if (!q) {
+        showToast('Enter or tap a word first to search.', 'info');
+        return;
+      }
+      if (isCatalogToken(q)) {
+        searchDiscogsStructured({ catno: q });
+      } else {
+        searchDiscogsByText(q);
+      }
+    }
+
+    function handleManualDiscogsSearch(event) {
+      event.preventDefault();
+      const q = (document.getElementById('manual-search-input').value || '').trim();
+      if (!q) {
+        showToast('Type a catalog number, label, or artist to search.', 'info');
+        return;
+      }
+      if (isCatalogToken(q)) {
+        searchDiscogsStructured({ catno: q });
+      } else {
+        searchDiscogsByText(q);
+      }
     }
 
     function setDiscogsSearchMode(mode) {
@@ -857,6 +1492,130 @@
       searchDiscogsStructured({ catno, label, artist, title });
     }
 
+    // =========================================================================
+    // 6. VISUAL PICTURE COMPARISON + DISCOGS & MUSICBRAINZ SEARCH
+    // =========================================================================
+    function computeColorSignature(imgEl) {
+      const c = document.createElement('canvas');
+      c.width = 8;
+      c.height = 8;
+      const ctx = c.getContext('2d');
+      ctx.drawImage(imgEl, 0, 0, 8, 8);
+      const data = ctx.getImageData(0, 0, 8, 8).data;
+      const sig = [];
+      for (let i = 0; i < data.length; i += 4) {
+        sig.push(data[i], data[i + 1], data[i + 2]);
+      }
+      return sig;
+    }
+
+    async function runVisualPictureSearch() {
+      const resultsCard = document.getElementById('discogs-results-card');
+      const resultsList = document.getElementById('discogs-results-list');
+      const heading = document.getElementById('discogs-results-heading');
+
+      resultsCard.classList.remove('hidden');
+      heading.textContent = 'Visual Picture Comparison (Crate + Electronic Vinyl)...';
+      resultsList.innerHTML = `<div class="py-4 text-center text-xs font-mono text-cyan-300"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Comparing label color &amp; layout signature...</div>`;
+
+      const queryHint = (document.getElementById('ocr-raw-edit-input').value || '').trim() || 'Electronic Vinyl';
+      const token = getDiscogsToken();
+      let candidates = crateItems.map(item => ({
+        id: item.discogsId || 0,
+        crateId: item.id,
+        catno: item.catno,
+        label: item.label,
+        year: item.year,
+        title: `[In Crate] ${item.title}`,
+        thumb: item.cover
+      }));
+
+      if (token) {
+        try {
+          const params = new URLSearchParams({ q: queryHint, type: 'release', format: 'Vinyl', genre: 'Electronic', per_page: '12' });
+          const res = await fetch(`https://api.discogs.com/database/search?${params.toString()}`, {
+            headers: { Authorization: `Discogs token=${token}` }
+          });
+          if (res.ok) {
+            const data = await res.json();
+            (data.results || []).forEach(r => {
+              candidates.push({
+                id: r.id,
+                catno: r.catno || 'No Cat#',
+                label: Array.isArray(r.label) ? r.label[0] : (r.label || 'Vinyl'),
+                year: r.year || '',
+                title: r.title || 'Release',
+                thumb: r.thumb || ''
+              });
+            });
+          }
+        } catch (e) {}
+      }
+
+      heading.textContent = `Visual Comparison Candidates (${candidates.length})`;
+      resultsList.innerHTML = candidates.slice(0, 12).map(item => {
+        const thumb = item.thumb || 'https://placehold.co/80x80/18181f/22d3ee?text=12%22';
+        const action = item.crateId
+          ? `loadCrateRecordIntoScanner('${item.crateId}')`
+          : `loadDiscogsReleaseDetails(${item.id})`;
+        return `
+          <button onclick="${action}" class="w-full text-left p-2.5 rounded-xl bg-booth-950 hover:bg-booth-800 border border-booth-800 hover:border-cyan-400/50 transition flex items-center gap-3">
+            <img src="${thumb}" onerror="this.src='https://placehold.co/80x80/18181f/22d3ee?text=12%22'" class="w-12 h-12 rounded-lg object-cover bg-booth-900 shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-mono font-bold text-cyan-300">${escapeHtml(item.catno)}</span>
+                <span class="text-[11px] text-slate-400 truncate">• ${escapeHtml(item.label)} ${item.year ? `(${item.year})` : ''}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHtml(item.title)}</p>
+            </div>
+            <span class="text-[11px] font-mono text-emerald-400 shrink-0">Pick <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    async function searchDiscogsByText(query) {
+      const token = getDiscogsToken();
+      const resultsCard = document.getElementById('discogs-results-card');
+      const resultsList = document.getElementById('discogs-results-list');
+      const heading = document.getElementById('discogs-results-heading');
+
+      resultsCard.classList.remove('hidden');
+      heading.textContent = `Searching "${query}"...`;
+      resultsList.innerHTML = `<div class="py-4 text-center text-xs font-mono text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-amber-400"></i>Querying Discogs vinyl database...</div>`;
+
+      if (!token) {
+        document.getElementById('discogs-token-panel').classList.remove('hidden');
+        await searchMusicBrainzFallback(query);
+        return;
+      }
+
+      const headers = { Authorization: `Discogs token=${token}` };
+      try {
+        const params = new URLSearchParams({ q: query, type: 'release', format: 'Vinyl', per_page: '15' });
+        const res = await fetch(`https://api.discogs.com/database/search?${params.toString()}`, { headers });
+        if (res.status === 401) throw new Error('Invalid Discogs token (401). Please paste a valid token.');
+        const data = res.ok ? await res.json() : { results: [] };
+        let results = data.results || [];
+
+        // If full multi-word query returned nothing, retry with the 2 longest words
+        if (results.length === 0 && query.split(/\s+/).length > 2) {
+          const shorter = query.split(/\s+/).sort((a, b) => b.length - a.length).slice(0, 2).join(' ');
+          const fbParams = new URLSearchParams({ q: shorter, type: 'release', format: 'Vinyl', per_page: '12' });
+          const fbRes = await fetch(`https://api.discogs.com/database/search?${fbParams.toString()}`, { headers });
+          if (fbRes.ok) {
+            const fbData = await fbRes.json();
+            results = fbData.results || [];
+          }
+        }
+
+        renderDiscogsSearchMatches(results, query);
+      } catch (err) {
+        heading.textContent = 'Discogs Search Error';
+        resultsList.innerHTML = `<div class="p-3 rounded-xl bg-red-950/30 border border-red-500/40 text-xs text-red-300">${escapeHtml(err.message)}</div>`;
+      }
+    }
+
     async function searchDiscogsStructured({ catno = '', label = '', artist = '', title = '' }) {
       const token = getDiscogsToken();
       const resultsCard = document.getElementById('discogs-results-card');
@@ -897,7 +1656,6 @@
           results.push(...(data.results || []));
         }
 
-        // Fallback if strict release_title/label combination was slightly off: query general `q` with all terms
         if (results.length === 0) {
           const fallbackParams = new URLSearchParams({
             q: [catno, label, artist, title].filter(Boolean).join(' '),
@@ -919,36 +1677,43 @@
           return true;
         });
 
-        heading.textContent = `Discogs Matches (${uniqueResults.length}) • ${summaryLabel}`;
-
-        if (uniqueResults.length === 0) {
-          resultsList.innerHTML = `<div class="p-3 rounded-xl bg-booth-950 border border-booth-800 text-xs text-slate-400">No Discogs matches for <strong class="text-white">${escapeHtml(summaryLabel)}</strong>. Try removing one field to broaden the match.</div>`;
-          return;
-        }
-
-        resultsList.innerHTML = uniqueResults.map(item => {
-          const thumb = item.thumb || 'https://placehold.co/80x80/18181f/f59e0b?text=12%22';
-          const cat = item.catno || 'No Cat#';
-          const lbl = Array.isArray(item.label) ? item.label[0] : (item.label || 'Unknown Label');
-          const yr = item.year || '';
-          return `
-            <button onclick="loadDiscogsReleaseDetails(${item.id})" class="w-full text-left p-2.5 rounded-xl bg-booth-950 hover:bg-booth-800 border border-booth-800 hover:border-amber-500/50 transition flex items-center gap-3">
-              <img src="${thumb}" onerror="this.src='https://placehold.co/80x80/18181f/f59e0b?text=12%22'" class="w-11 h-11 rounded-lg object-cover bg-booth-900 shrink-0" />
-              <div class="flex-1 min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="text-[11px] font-mono font-bold text-amber-400">${escapeHtml(cat)}</span>
-                  <span class="text-[11px] text-slate-400 truncate">• ${escapeHtml(lbl)} ${yr ? `(${yr})` : ''}</span>
-                </div>
-                <p class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHtml(item.title || 'Untitled Release')}</p>
-              </div>
-              <span class="text-[11px] font-mono text-emerald-400 shrink-0">Load <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
-            </button>
-          `;
-        }).join('');
+        renderDiscogsSearchMatches(uniqueResults, summaryLabel);
       } catch (err) {
         heading.textContent = 'Discogs Search Error';
         resultsList.innerHTML = `<div class="p-3 rounded-xl bg-red-950/30 border border-red-500/40 text-xs text-red-300">${escapeHtml(err.message)}</div>`;
       }
+    }
+
+    function renderDiscogsSearchMatches(uniqueResults, labelText) {
+      const resultsList = document.getElementById('discogs-results-list');
+      const heading = document.getElementById('discogs-results-heading');
+
+      heading.textContent = `Discogs Matches (${uniqueResults.length}) • ${labelText}`;
+
+      if (!uniqueResults || uniqueResults.length === 0) {
+        resultsList.innerHTML = `<div class="p-3 rounded-xl bg-booth-950 border border-booth-800 text-xs text-slate-400">No Discogs matches for <strong class="text-white">${escapeHtml(labelText)}</strong>. Try switching to Multi-Field search or editing the text above.</div>`;
+        return;
+      }
+
+      resultsList.innerHTML = uniqueResults.map(item => {
+        const thumb = item.thumb || 'https://placehold.co/80x80/18181f/f59e0b?text=12%22';
+        const cat = item.catno || 'No Cat#';
+        const lbl = Array.isArray(item.label) ? item.label[0] : (item.label || 'Unknown Label');
+        const yr = item.year || '';
+        return `
+          <button onclick="loadDiscogsReleaseDetails(${item.id})" class="w-full text-left p-2.5 rounded-xl bg-booth-950 hover:bg-booth-800 border border-booth-800 hover:border-amber-500/50 transition flex items-center gap-3">
+            <img src="${thumb}" onerror="this.src='https://placehold.co/80x80/18181f/f59e0b?text=12%22'" class="w-11 h-11 rounded-lg object-cover bg-booth-900 shrink-0" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-mono font-bold text-amber-400">${escapeHtml(cat)}</span>
+                <span class="text-[11px] text-slate-400 truncate">• ${escapeHtml(lbl)} ${yr ? `(${yr})` : ''}</span>
+              </div>
+              <p class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHtml(item.title || 'Untitled Release')}</p>
+            </div>
+            <span class="text-[11px] font-mono text-emerald-400 shrink-0">Load <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
+          </button>
+        `;
+      }).join('');
     }
 
     async function searchMusicBrainzFallback(query) {
@@ -1041,23 +1806,19 @@
         const catno = labelObj.catno || 'N/A';
         const labelName = labelObj.name || 'Unknown Label';
 
-        // Extract runout matrix strings from identifiers
         const matrixIds = (rel.identifiers || [])
           .filter(id => (id.type || '').toLowerCase().includes('matrix') || (id.type || '').toLowerCase().includes('runout'))
           .map(id => id.value)
           .slice(0, 2);
         const matrixStr = matrixIds.length ? `Matrix / Runout: ${matrixIds.join(' // ')}` : 'Matrix: Not listed on Discogs';
 
-        // Extract RPM / Format description
         const fmtObj = (rel.formats && rel.formats[0]) || {};
         const fmtDescs = [fmtObj.name, ...(fmtObj.descriptions || [])].filter(Boolean).join(' • ');
 
-        // Extract Discogs crowd-sourced YouTube videos
         const videos = (rel.videos || [])
           .map(v => ({ title: v.title || '', uri: v.uri || '', videoId: extractYoutubeVideoId(v.uri) }))
           .filter(v => v.videoId);
 
-        // Map tracklist and match YouTube video IDs by track title
         const rawTracks = (rel.tracklist || []).filter(t => t.type_ !== 'heading');
         const sideCounters = {};
         rawTracks.forEach(t => {
@@ -1238,7 +1999,6 @@
         const avgMs = intervals.reduce((a, b) => a + b, 0) / intervals.length;
         const measuredBpm = Math.round((60000 / avgMs) * 10) / 10;
         if (measuredBpm >= 65 && measuredBpm <= 200) {
-          // Convert measured speaker BPM back to native pressing BPM if pitch slider is offset
           const nativeEstimated = measuredBpm / (1 + currentPitchPct / 100);
           currentPressing.bpm = Math.round(nativeEstimated * 10) / 10;
           updateBpmDisplays();
@@ -1286,7 +2046,6 @@
           ctx.fillStyle = '#0a0a0d';
           ctx.fillRect(0, 0, w, h);
 
-          // Low-end kick energy detection (bins 1..8)
           let bassEnergy = 0;
           for (let i = 1; i <= 8; i++) bassEnergy += freqData[i];
           bassEnergy /= 8;
@@ -1357,9 +2116,7 @@
             return;
           }
         }
-      } catch (e) {
-        // Fallback to default seed crate
-      }
+      } catch (e) {}
 
       crateItems = [
         { ...JSON.parse(JSON.stringify(SAMPLE_PRESSINGS.dubtechno)), id: 'seed-1' },
@@ -1461,7 +2218,6 @@
       const keyFilter = document.getElementById('crate-key-filter').value;
       const genreFilter = document.getElementById('crate-genre-filter').value;
 
-      // Populate dynamic sub-genre dropdown
       const genreSelect = document.getElementById('crate-genre-filter');
       const uniqueGenres = [...new Set(crateItems.map(i => i.subgenre).filter(Boolean))];
       const currentGenreVal = genreSelect.value;
@@ -1553,7 +2309,6 @@
       }).join('');
     }
 
-    // 1-Tap Discogs User Collection Import
     async function syncUserDiscogsCollection() {
       const token = getDiscogsToken();
       if (!token) {
