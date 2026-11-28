@@ -319,6 +319,8 @@
                   Re-Search
                 </button>
               </div>
+              <!-- Tap-to-Search Detected Token Chips -->
+              <div id="ocr-token-chips" class="flex flex-wrap gap-1 mt-2"></div>
             </div>
 
             <!-- Demo Underground Pressing Presets -->
@@ -607,16 +609,16 @@
 
   <script>
     // =========================================================================
-    // 5. MULTI-PASS TESSERACT.JS OCR (MASKING + WORD CONFIDENCE + VISUAL MATCH)
+    // 5. MULTI-PASS TESSERACT.JS OCR (HIGH-RES SPARSE TEXT + TOKEN CHIPS)
     // =========================================================================
-    function buildPreprocessedCanvas(sourceImg, angleDeg, invertColors, binarize = false) {
-      const size = 640;
+    function buildPreprocessedCanvas(sourceImg, angleDeg, invertColors, mode = 'soft') {
+      // High resolution (1200x1200) keeps small 8pt vinyl catalog numbers & tracklists sharp
+      const size = 1200;
       const canvas = document.createElement('canvas');
       canvas.width = size;
       canvas.height = size;
       const ctx = canvas.getContext('2d');
 
-      // Fill background with neutral white so masked grooves/spindle never look like black ink characters
       ctx.fillStyle = '#ffffff';
       ctx.fillRect(0, 0, size, size);
 
@@ -624,81 +626,114 @@
       ctx.translate(size / 2, size / 2);
       ctx.rotate((angleDeg * Math.PI) / 180);
       if (scanMode === 'label') {
-        // Clip strictly to center label circle so outer vinyl grooves are excluded from OCR
+        // Generous 48% radius keeps rim text & catalog codes intact while clipping outer grooves
         ctx.beginPath();
-        ctx.arc(0, 0, size * 0.46, 0, Math.PI * 2);
+        ctx.arc(0, 0, size * 0.48, 0, Math.PI * 2);
         ctx.clip();
       }
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(sourceImg, -size / 2, -size / 2, size, size);
       ctx.restore();
 
       const imgData = ctx.getImageData(0, 0, size, size);
       const data = imgData.data;
 
-      // Grayscale + Contrast Stretch + Optional Color Inversion + Binarization
+      // Auto-detect image luminance range so thin fonts aren't blown out to white
+      let minLum = 255;
+      let maxLum = 0;
+      for (let i = 0; i < data.length; i += 16) {
+        let g = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        if (invertColors) g = 255 - g;
+        if (g < minLum) minLum = g;
+        if (g > maxLum) maxLum = g;
+      }
+      const span = Math.max(40, maxLum - minLum);
+
       for (let i = 0; i < data.length; i += 4) {
         let gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
         if (invertColors) gray = 255 - gray;
-        let stretched = (gray - 128) * 1.85 + 128;
-        stretched = Math.max(0, Math.min(255, stretched));
-        if (binarize) {
-          stretched = stretched > 135 ? 255 : 0;
+
+        // Adaptive levels normalization preserves subtle ink stamps & colored labels
+        let norm = ((gray - minLum) / span) * 255;
+        if (mode === 'contrast') {
+          norm = (norm - 128) * 1.45 + 128;
         }
-        data[i] = stretched;
-        data[i + 1] = stretched;
-        data[i + 2] = stretched;
+        norm = Math.max(0, Math.min(255, norm));
+
+        data[i] = norm;
+        data[i + 1] = norm;
+        data[i + 2] = norm;
       }
       ctx.putImageData(imgData, 0, 0);
 
-      // Mask out the center spindle hole & outer groove corners with clean white in Label mode
+      // Small spindle mask (only center 4.5% so close-in text isn't clipped)
       if (scanMode === 'label') {
         ctx.fillStyle = '#ffffff';
         ctx.beginPath();
-        ctx.arc(size / 2, size / 2, size * 0.065, 0, Math.PI * 2);
+        ctx.arc(size / 2, size / 2, size * 0.045, 0, Math.PI * 2);
         ctx.fill();
       }
 
       return canvas;
     }
 
-    function extractHighConfidenceOcrWords(tesseractData) {
-      const stopWords = new Set([
-        'STEREO', 'MONO', 'RPM', '33', '45', '33⅓', 'SIDE', 'ALL', 'RIGHTS',
-        'RESERVED', 'UNAUTHORIZED', 'COPYING', 'PUBLIC', 'PERFORMANCE',
-        'BROADCASTING', 'PROHIBITED', 'MADE', 'IN', 'THE', 'AND', 'FOR', 'BY',
-        'RECORDS', 'RECORDINGS', 'MUSIC', 'VINYL', 'PRESSING', 'MASTERED'
-      ]);
-
+    function extractAllReadableTokens(tesseractData) {
       const words = Array.isArray(tesseractData?.words) ? tesseractData.words : [];
-      const cleanTokens = [];
+      const tokens = [];
 
       words.forEach(w => {
         const conf = Number(w.confidence || 0);
-        const raw = (w.text || '').replace(/[^A-Za-z0-9\-\/\.&]/g, '').trim();
-        if (!raw || raw.length < 2) return;
-
-        // Require higher confidence for plain words; allow slightly lower for alphanumeric catalog codes
-        const hasLettersAndDigits = /[A-Za-z]/.test(raw) && /\d/.test(raw);
-        const minConf = hasLettersAndDigits ? 52 : 65;
-        if (conf < minConf) return;
-
-        // Reject repeating junk characters (e.g., "lll", "000", "---", "eee")
-        if (/^(.)\1{2,}$/i.test(raw)) return;
-        // Reject tokens with no vowels and no digits (typical groove/artifact gibberish like "xkqz")
-        if (!/\d/.test(raw) && raw.length >= 4 && !/[AEIOUY]/i.test(raw)) return;
-        if (stopWords.has(raw.toUpperCase())) return;
-
-        cleanTokens.push(raw);
+        const cleaned = (w.text || '').replace(/[^A-Za-z0-9\-\/\.&':]/g, '').trim();
+        if (!cleaned || cleaned.length < 2) return;
+        // Keep everything above 28% confidence so real words aren't silently dropped
+        if (conf < 28) return;
+        // Only drop obvious 3+ repeated punctuation/letter noise like "---" or "lll"
+        if (/^([^A-Za-z0-9])\1+$/.test(cleaned) || /^(.)\1{3,}$/i.test(cleaned)) return;
+        tokens.push({ text: cleaned, conf: Math.round(conf) });
       });
 
-      // Fallback to line-level cleanup only if word array was empty
-      if (cleanTokens.length === 0 && tesseractData?.text && (tesseractData.confidence || 0) >= 62) {
-        return cleanOcrTextForVinyl(tesseractData.text);
+      // Fallback to raw line text if word array is empty
+      if (tokens.length === 0 && tesseractData?.text) {
+        tesseractData.text
+          .split(/\s+/)
+          .map(t => t.replace(/[^A-Za-z0-9\-\/\.&':]/g, '').trim())
+          .filter(t => t.length >= 2 && !/^([^A-Za-z0-9])\1+$/.test(t))
+          .forEach(t => tokens.push({ text: t, conf: Math.round(tesseractData.confidence || 40) }));
       }
 
-      const catTokens = cleanTokens.filter(t => /[A-Za-z]/.test(t) && /\d/.test(t));
-      const wordTokens = cleanTokens.filter(t => !catTokens.includes(t));
-      return [...new Set([...catTokens, ...wordTokens])].slice(0, 7).join(' ');
+      return tokens;
+    }
+
+    function renderOcrTokenChips(tokens) {
+      const container = document.getElementById('ocr-token-chips');
+      if (!container) return;
+      if (!tokens || tokens.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+      const unique = [];
+      const seen = new Set();
+      tokens.forEach(t => {
+        const key = t.text.toUpperCase();
+        if (!seen.has(key)) {
+          seen.add(key);
+          unique.push(t);
+        }
+      });
+
+      container.innerHTML = unique.slice(0, 14).map(t => {
+        const isCat = /[A-Za-z]/.test(t.text) && /\d/.test(t.text);
+        const style = isCat
+          ? 'bg-amber-500/20 border-amber-500/50 text-amber-300 font-bold'
+          : 'bg-booth-900 border-booth-700 text-slate-300 hover:border-emerald-400';
+        return `<button onclick="searchSingleOcrToken('${escapeAttr(t.text)}')" class="px-2 py-0.5 rounded-md border text-[10px] font-mono transition ${style}" title="Tap to search Discogs for ${escapeAttr(t.text)}">${escapeHtml(t.text)}</button>`;
+      }).join('');
+    }
+
+    function searchSingleOcrToken(token) {
+      document.getElementById('manual-search-input').value = token;
+      searchDiscogsVinyl(token);
     }
 
     function cleanOcrTextForVinyl(rawText) {
@@ -706,19 +741,18 @@
       const stopWords = new Set([
         'STEREO', 'MONO', 'RPM', '33', '45', '33⅓', 'SIDE', 'ALL', 'RIGHTS',
         'RESERVED', 'UNAUTHORIZED', 'COPYING', 'PUBLIC', 'PERFORMANCE',
-        'BROADCASTING', 'PROHIBITED', 'MADE', 'IN', 'THE', 'AND', 'FOR', 'BY',
-        'RECORDS', 'RECORDINGS', 'MUSIC', 'VINYL', 'PRESSING', 'MASTERED'
+        'BROADCASTING', 'PROHIBITED', 'MADE', 'IN', 'THE', 'AND', 'FOR', 'BY'
       ]);
 
       const tokens = rawText
         .replace(/[^A-Za-z0-9\-\/\.&\s]/g, ' ')
         .split(/\s+/)
         .map(t => t.trim())
-        .filter(t => t.length >= 2 && !stopWords.has(t.toUpperCase()) && !/^(.)\1{2,}$/i.test(t));
+        .filter(t => t.length >= 2 && !stopWords.has(t.toUpperCase()) && !/^(.)\1{3,}$/i.test(t));
 
       const catTokens = tokens.filter(t => /[A-Za-z]/.test(t) && /\d/.test(t));
       const wordTokens = tokens.filter(t => !catTokens.includes(t));
-      return [...catTokens, ...wordTokens].slice(0, 7).join(' ');
+      return [...new Set([...catTokens, ...wordTokens])].slice(0, 8).join(' ');
     }
 
     function extractCatalogNumber(text) {
@@ -740,65 +774,71 @@
       const previewBox = document.getElementById('label-preview-box');
       const previewImg = document.getElementById('cropped-label-preview');
 
-      statusBadge.textContent = 'Reading OCR...';
-      confBadge.textContent = 'Filtering noise...';
+      statusBadge.textContent = 'Reading Hi-Res...';
+      confBadge.textContent = 'Scanning sparse text...';
 
       const sourceImg = new Image();
       sourceImg.onload = async () => {
         try {
-          const primaryCanvas = buildPreprocessedCanvas(sourceImg, capturedLabelRotation, capturedLabelInverted, false);
-          previewImg.src = primaryCanvas.toDataURL('image/jpeg', 0.85);
+          // Use Sparse Text PSM (11) which finds scattered text anywhere on a vinyl label or cover
+          const ocrParams = { tessedit_pageseg_mode: '11' };
+
+          const softCanvas = buildPreprocessedCanvas(sourceImg, capturedLabelRotation, capturedLabelInverted, 'soft');
+          previewImg.src = softCanvas.toDataURL('image/jpeg', 0.85);
           previewBox.classList.remove('hidden');
 
-          let bestResult = await Tesseract.recognize(primaryCanvas, 'eng');
-          let bestCleaned = extractHighConfidenceOcrWords(bestResult.data);
+          let bestResult = await Tesseract.recognize(softCanvas, 'eng', ocrParams);
+          let bestTokens = extractAllReadableTokens(bestResult.data);
+          let bestRawJoined = bestTokens.map(t => t.text).join(' ');
           let bestConf = Math.round(bestResult.data.confidence || 0);
 
-          // Pass 2: High-contrast binarized threshold to strip textured paper glare
-          if (!bestCleaned || !extractCatalogNumber(bestCleaned)) {
-            confBadge.textContent = 'Sharpening ink...';
-            const binCanvas = buildPreprocessedCanvas(sourceImg, capturedLabelRotation, capturedLabelInverted, true);
-            const binResult = await Tesseract.recognize(binCanvas, 'eng');
-            const binCleaned = extractHighConfidenceOcrWords(binResult.data);
-            const binConf = Math.round(binResult.data.confidence || 0);
-            if (extractCatalogNumber(binCleaned) || (binCleaned.length > bestCleaned.length)) {
-              bestResult = binResult;
-              bestCleaned = binCleaned;
-              bestConf = binConf;
-              previewImg.src = binCanvas.toDataURL('image/jpeg', 0.85);
+          // Pass 2: Adaptive contrast boost if fewer than 3 tokens found
+          if (bestTokens.length < 3) {
+            confBadge.textContent = 'Enhancing contrast...';
+            const contrastCanvas = buildPreprocessedCanvas(sourceImg, capturedLabelRotation, capturedLabelInverted, 'contrast');
+            const contrastResult = await Tesseract.recognize(contrastCanvas, 'eng', ocrParams);
+            const contrastTokens = extractAllReadableTokens(contrastResult.data);
+            if (contrastTokens.length > bestTokens.length) {
+              bestResult = contrastResult;
+              bestTokens = contrastTokens;
+              bestRawJoined = bestTokens.map(t => t.text).join(' ');
+              bestConf = Math.round(contrastResult.data.confidence || 0);
+              previewImg.src = contrastCanvas.toDataURL('image/jpeg', 0.85);
             }
           }
 
-          // Pass 3: Auto-test 180-degree rotation if upside down on turntable
-          if (capturedLabelRotation === 0 && bestCleaned.length < 3) {
-            confBadge.textContent = 'Testing 180° flip...';
-            const flippedCanvas = buildPreprocessedCanvas(sourceImg, 180, capturedLabelInverted, false);
-            const flippedResult = await Tesseract.recognize(flippedCanvas, 'eng');
-            const flippedCleaned = extractHighConfidenceOcrWords(flippedResult.data);
-            const flippedConf = Math.round(flippedResult.data.confidence || 0);
-
-            if (flippedCleaned.length > bestCleaned.length) {
+          // Pass 3: Auto-test 180-degree flip if upside down
+          if (capturedLabelRotation === 0 && bestTokens.length < 2) {
+            confBadge.textContent = 'Checking 180° flip...';
+            const flippedCanvas = buildPreprocessedCanvas(sourceImg, 180, capturedLabelInverted, 'soft');
+            const flippedResult = await Tesseract.recognize(flippedCanvas, 'eng', ocrParams);
+            const flippedTokens = extractAllReadableTokens(flippedResult.data);
+            if (flippedTokens.length > bestTokens.length) {
               bestResult = flippedResult;
-              bestCleaned = flippedCleaned;
-              bestConf = flippedConf;
+              bestTokens = flippedTokens;
+              bestRawJoined = bestTokens.map(t => t.text).join(' ');
+              bestConf = Math.round(flippedResult.data.confidence || 0);
               capturedLabelRotation = 180;
               previewImg.src = flippedCanvas.toDataURL('image/jpeg', 0.85);
             }
           }
 
-          const detectedCat = extractCatalogNumber(bestCleaned);
-          const finalQuery = detectedCat || bestCleaned;
-          statusBadge.textContent = detectedCat ? `Cat# ${detectedCat}` : (finalQuery ? 'OCR Done' : 'Textless');
+          renderOcrTokenChips(bestTokens);
+          const filteredQuery = cleanOcrTextForVinyl(bestRawJoined);
+          const detectedCat = extractCatalogNumber(filteredQuery || bestRawJoined);
+          const searchQuery = detectedCat || filteredQuery || bestRawJoined;
+
+          statusBadge.textContent = detectedCat ? `Cat# ${detectedCat}` : (bestTokens.length ? `${bestTokens.length} words` : 'Textless');
           confBadge.textContent = `${bestConf}% conf • ${capturedLabelRotation}°${capturedLabelInverted ? ' • Inv' : ''}`;
 
-          if (finalQuery && finalQuery.length >= 2) {
-            rawInput.value = bestCleaned;
-            document.getElementById('manual-search-input').value = finalQuery;
-            await searchDiscogsVinyl(finalQuery);
+          if (bestRawJoined && bestRawJoined.length >= 2) {
+            // Display ALL readable text Tesseract found so nothing is hidden from you
+            rawInput.value = bestRawJoined;
+            document.getElementById('manual-search-input').value = searchQuery;
+            await searchDiscogsVinyl(searchQuery);
           } else {
-            // Textless / artistic label detected: automatically switch to Visual Picture Comparison!
-            rawInput.value = '[Textless / Artwork Label — Running Visual Picture Comparison]';
-            showToast('No clear text found—switching to Visual Picture Match!', 'info');
+            rawInput.value = '[No text detected — tap Invert or Visual Match]';
+            showToast('No text detected—running Visual Picture Match!', 'info');
             await runVisualPictureSearch();
           }
         } catch (err) {
