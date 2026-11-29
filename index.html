@@ -319,6 +319,11 @@
                 <span>Snap &amp; Read</span>
               </button>
 
+              <button id="btn-auto-scan" onclick="toggleHandsFreeAutoScan()" style="display:none;" class="px-3 py-2.5 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-slate-300 font-bold text-xs transition flex items-center justify-center gap-1.5" title="Toggle hands-free continuous label reading">
+                <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+                <span id="auto-scan-btn-text">Auto-Scan: OFF</span>
+              </button>
+
               <!-- Native iPhone Camera / Photo Picker -->
               <label class="px-3 py-2.5 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-slate-200 font-medium text-xs transition flex items-center justify-center gap-1.5 cursor-pointer">
                 <i class="fa-solid fa-camera text-amber-400"></i>
@@ -680,6 +685,10 @@
     let showGrooveRings = true;
     let scanMode = 'label';
     let cameraStream = null;
+    let autoScanEnabled = false;
+    let autoScanInterval = null;
+    let isAutoScanningFrame = false;
+    let lastAutoScanPhrase = '';
     let uploadedImageObj = null;
     let lastCapturedImageObj = null;
     let currentLabelRotation = 0;
@@ -715,7 +724,10 @@
       const canvasEl = document.getElementById('vinyl-canvas');
       const reticleEl = document.getElementById('camera-reticle');
       const snapBtn = document.getElementById('btn-snap-ocr');
+      const autoBtn = document.getElementById('btn-auto-scan');
       const btnText = document.getElementById('camera-btn-text');
+
+      stopHandsFreeAutoScan();
 
       if (videoEl) {
         videoEl.srcObject = null;
@@ -723,6 +735,7 @@
       }
       if (reticleEl) reticleEl.style.display = 'none';
       if (snapBtn) snapBtn.style.display = 'none';
+      if (autoBtn) autoBtn.style.display = 'none';
       if (canvasEl) canvasEl.style.display = 'block';
       if (btnText) btnText.textContent = 'Live Camera';
 
@@ -989,15 +1002,18 @@
       const canvasEl = document.getElementById('vinyl-canvas');
       const reticleEl = document.getElementById('camera-reticle');
       const snapBtn = document.getElementById('btn-snap-ocr');
+      const autoBtn = document.getElementById('btn-auto-scan');
       const btnText = document.getElementById('camera-btn-text');
 
       if (cameraStream) {
+        stopHandsFreeAutoScan();
         cameraStream.getTracks().forEach(t => t.stop());
         cameraStream = null;
         videoEl.srcObject = null;
         videoEl.style.display = 'none';
         reticleEl.style.display = 'none';
         snapBtn.style.display = 'none';
+        if (autoBtn) autoBtn.style.display = 'none';
         canvasEl.style.display = 'block';
         btnText.textContent = 'Live Camera';
         drawVinylCanvas();
@@ -1031,6 +1047,7 @@
         videoEl.style.display = 'block';
         reticleEl.style.display = 'flex';
         snapBtn.style.display = 'flex';
+        if (autoBtn) autoBtn.style.display = 'flex';
         canvasEl.style.display = 'none';
         btnText.textContent = 'Stop Cam';
         videoEl.srcObject = cameraStream;
@@ -1041,10 +1058,12 @@
           });
         };
       } catch (err) {
+        stopHandsFreeAutoScan();
         cameraStream = null;
         videoEl.style.display = 'none';
         reticleEl.style.display = 'none';
         snapBtn.style.display = 'none';
+        if (autoBtn) autoBtn.style.display = 'none';
         canvasEl.style.display = 'block';
         btnText.textContent = 'Live Camera';
         const reason = err && err.name ? `${err.name}: ${err.message}` : 'Camera permission denied';
@@ -1091,6 +1110,139 @@
         runOcrOnImage(img);
       };
       img.src = off.toDataURL('image/png');
+    }
+
+    function toggleHandsFreeAutoScan() {
+      if (autoScanEnabled) {
+        stopHandsFreeAutoScan();
+        showToast('Hands-free Auto-Scan turned OFF.', 'info');
+        return;
+      }
+      if (!cameraStream) {
+        showToast('Start Live Camera first to use Auto-Scan.', 'info');
+        return;
+      }
+      autoScanEnabled = true;
+      lastAutoScanPhrase = '';
+      const btn = document.getElementById('btn-auto-scan');
+      const txt = document.getElementById('auto-scan-btn-text');
+      const hint = document.getElementById('reticle-hint-text');
+      if (btn) btn.className = 'px-3 py-2.5 rounded-xl bg-amber-500 text-booth-950 font-bold text-xs transition flex items-center justify-center gap-1.5 shadow-lg shadow-amber-500/25';
+      if (txt) txt.textContent = 'Auto-Scan: ON';
+      if (hint) hint.textContent = 'Hands-free active — hold label steady inside ring';
+
+      showToast('Hands-free Auto-Scan ON. Hold the record label steady in the circle.', 'success');
+      runHandsFreeFramePass();
+      autoScanInterval = setInterval(runHandsFreeFramePass, 2600);
+    }
+
+    function stopHandsFreeAutoScan() {
+      autoScanEnabled = false;
+      isAutoScanningFrame = false;
+      if (autoScanInterval) {
+        clearInterval(autoScanInterval);
+        autoScanInterval = null;
+      }
+      const btn = document.getElementById('btn-auto-scan');
+      const txt = document.getElementById('auto-scan-btn-text');
+      const hint = document.getElementById('reticle-hint-text');
+      if (btn) btn.className = 'px-3 py-2.5 rounded-xl bg-booth-850 hover:bg-booth-800 border border-booth-700 text-slate-300 font-bold text-xs transition flex items-center justify-center gap-1.5';
+      if (txt) txt.textContent = 'Auto-Scan: OFF';
+      if (hint) {
+        hint.textContent = scanMode === 'cover'
+          ? 'Fill dashed square with record jacket cover'
+          : 'Align center label inside amber circle';
+      }
+    }
+
+    async function runHandsFreeFramePass() {
+      if (!autoScanEnabled || isAutoScanningFrame || !cameraStream) return;
+      const videoEl = document.getElementById('camera-stream');
+      if (!videoEl || !videoEl.videoWidth || videoEl.paused) return;
+
+      isAutoScanningFrame = true;
+      const badge = document.getElementById('ocr-status-badge');
+      const confBadge = document.getElementById('ocr-confidence-badge');
+
+      try {
+        const vw = videoEl.videoWidth;
+        const vh = videoEl.videoHeight;
+        const minSide = Math.min(vw, vh);
+        const cropScale = scanMode === 'label' ? 0.64 : 0.90;
+        const cropSize = Math.floor(minSide * cropScale);
+        const sx = Math.floor((vw - cropSize) / 2);
+        const sy = Math.floor((vh - cropSize) / 2);
+
+        const off = document.createElement('canvas');
+        off.width = 960;
+        off.height = 960;
+        off.getContext('2d').drawImage(videoEl, sx, sy, cropSize, cropSize, 0, 0, 960, 960);
+
+        const img = new Image();
+        await new Promise(resolve => {
+          img.onload = resolve;
+          img.src = off.toDataURL('image/png');
+        });
+
+        if (badge) badge.textContent = 'Auto-Scanning...';
+        const processedCanvas = buildPreprocessedCanvas(img, 0, invertOcrColors, 'soft');
+
+        if (typeof Tesseract === 'undefined') return;
+        const worker = await Tesseract.createWorker('eng');
+        const result = await worker.recognize(processedCanvas);
+        await worker.terminate();
+
+        if (!autoScanEnabled) return;
+
+        const tokens = extractAllReadableTokens(result.data);
+        const catalogMatch = tokens.find(t => isCatalogToken(t.text));
+        const cleanPhrase = tokens.map(t => t.text).join(' ').trim();
+
+        if (catalogMatch || tokens.length >= 2) {
+          const detectedKey = catalogMatch ? catalogMatch.text : cleanPhrase;
+          if (detectedKey && detectedKey !== lastAutoScanPhrase) {
+            lastAutoScanPhrase = detectedKey;
+            uploadedImageObj = img;
+            lastCapturedImageObj = img;
+            currentLabelRotation = 0;
+
+            const previewImg = document.getElementById('cropped-label-preview');
+            const previewBox = document.getElementById('label-preview-box');
+            const resultsCard = document.getElementById('discogs-results-card');
+            const editInput = document.getElementById('ocr-raw-edit-input');
+
+            if (previewImg && previewBox) {
+              previewImg.src = processedCanvas.toDataURL('image/png');
+              previewBox.classList.remove('hidden');
+              resultsCard.classList.remove('hidden');
+            }
+            if (editInput) editInput.value = cleanPhrase;
+            if (badge) badge.textContent = 'Auto-Matched!';
+            if (confBadge) confBadge.textContent = 'Hands-Free Lock';
+            renderOcrTokenChips(tokens);
+
+            // Pause auto-scan once a clear label lock is found so Discogs results stay steady
+            stopHandsFreeAutoScan();
+            toggleCamera();
+
+            if (catalogMatch) {
+              document.getElementById('multi-catno-input').value = catalogMatch.text;
+              showToast(`Hands-free locked Catalog # "${catalogMatch.text}"!`, 'success');
+              await searchDiscogsStructured({ catno: catalogMatch.text });
+            } else {
+              const topQuery = tokens.slice(0, 4).map(t => t.text).join(' ');
+              showToast(`Hands-free read "${topQuery}"!`, 'success');
+              await searchDiscogsByText(topQuery);
+            }
+          }
+        } else if (badge) {
+          badge.textContent = 'Scanning Live...';
+        }
+      } catch (e) {
+        // Ignore transient frame errors during live sweep
+      } finally {
+        isAutoScanningFrame = false;
+      }
     }
 
     function handlePhotoUpload(event) {
@@ -1146,6 +1298,15 @@
     // =========================================================================
     // 5. MULTI-PASS TESSERACT.JS OCR (RIM-TEXT MASKING + DOTTED CAT# SUPPORT)
     // =========================================================================
+    const VINYL_NOISE_WORDS = new Set([
+      'UNAUTHORIZED', 'COPYING', 'HIRING', 'LENDING', 'PUBLIC', 'PERFORMANCE',
+      'BROADCASTING', 'RECORDING', 'PROHIBITED', 'RESERVED', 'RIGHTS', 'ALL',
+      'MANUFACTURED', 'DISTRIBUTED', 'DISTRIBUTION', 'PUBLISHED', 'PUBLISHING',
+      'LICENSED', 'COURTESY', 'COMPANY', 'GROUP', 'WARNER', 'MUSIC', 'LTD',
+      'LIMITED', 'STEREO', 'MONO', 'RPM', 'SIDE', 'MADE', 'ENGLAND', 'GERMANY',
+      'USA', 'MASTERED', 'ABOVE', 'BOARD', 'THE', 'AND', 'FOR', 'FROM', 'WITH'
+    ]);
+
     function buildPreprocessedCanvas(sourceImg, angleDeg, invertColors, mode = 'soft') {
       const size = 1200;
       const canvas = document.createElement('canvas');
@@ -1162,7 +1323,7 @@
       if (scanMode === 'label') {
         // Inner clip masks out circular outer legal rim text ("UNAUTHORIZED COPYING...")
         ctx.beginPath();
-        ctx.arc(0, 0, size * 0.40, 0, Math.PI * 2);
+        ctx.arc(0, 0, size * 0.39, 0, Math.PI * 2);
         ctx.clip();
       }
       ctx.imageSmoothingEnabled = true;
@@ -1206,13 +1367,33 @@
       );
     }
 
+    function isCleanMusicalWord(str) {
+      const s = String(str || '').trim();
+      const upper = s.toUpperCase();
+      if (isCatalogToken(upper)) return true;
+      if (s.length < 3 || s.length > 24) return false;
+      if (VINYL_NOISE_WORDS.has(upper)) return false;
+      // Reject pure punctuation/gibberish or random mixed case noise without vowels
+      if (!/[A-Za-z]{2,}/.test(s)) return false;
+      return true;
+    }
+
     function extractAllReadableTokens(ocrData) {
-      const tokens = [];
+      const rawTokens = [];
       const rawText = String(ocrData?.text || '');
+
+      // 1. Reassemble dotted catalog codes like "F . D . O . O . 2" -> "F.D.O.O.2"
       const dottedMatches = rawText.match(/\b[A-Za-z0-9]{1,4}(?:\s*\.\s*[A-Za-z0-9]{1,4}){2,}\b/g) || [];
       dottedMatches.forEach(m => {
         const compact = m.replace(/\s+/g, '').toUpperCase();
-        if (compact.length >= 4) tokens.push({ text: compact, conf: 92 });
+        if (compact.length >= 4) rawTokens.push({ text: compact, conf: 95 });
+      });
+
+      // 2. Reassemble hyphenated catalog codes like "BCD - 02" -> "BCD-02"
+      const hyphenMatches = rawText.match(/\b[A-Za-z]{2,8}\s*[-_]\s*\d{1,5}[A-Za-z]?\b/g) || [];
+      hyphenMatches.forEach(m => {
+        const compact = m.replace(/\s+/g, '').toUpperCase();
+        rawTokens.push({ text: compact, conf: 94 });
       });
 
       const words = Array.isArray(ocrData?.words) && ocrData.words.length
@@ -1221,320 +1402,27 @@
 
       words.forEach(w => {
         const conf = Math.round(Number(w.confidence) || 70);
-        if (conf < 35) return;
+        if (conf < 42) return;
         const cleaned = String(w.text || '').replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, '');
-        if (cleaned.length < 2) return;
-        tokens.push({ text: cleaned, conf });
+        if (!isCleanMusicalWord(cleaned)) return;
+        rawTokens.push({ text: cleaned, conf });
       });
 
-      return tokens;
-    }
-
-    async function readVinylWithGeminiVision(sourceImg, angleDeg) {
-      const size = 900;
-      const c = document.createElement('canvas');
-      c.width = size;
-      c.height = size;
-      const ctx = c.getContext('2d');
-      ctx.fillStyle = '#0a0a0d';
-      ctx.fillRect(0, 0, size, size);
-      ctx.save();
-      ctx.translate(size / 2, size / 2);
-      ctx.rotate((angleDeg * Math.PI) / 180);
-      if (scanMode === 'label') {
-        ctx.beginPath();
-        ctx.arc(0, 0, size * 0.46, 0, Math.PI * 2);
-        ctx.clip();
-      }
-      ctx.drawImage(sourceImg, -size / 2, -size / 2, size, size);
-      ctx.restore();
-
-      const base64Data = c.toDataURL('image/jpeg', 0.88).split(',')[1];
-      const apiKey = '';
-      if (!apiKey) return null;
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
-
-      const payload = {
-        contents: [{
-          role: 'user',
-          parts: [
-            {
-              text: 'Read this vinyl record center label or sleeve cover carefully. Ignore outer legal copyright rim text and focus on the main printed catalog number, record label name, artist name, and track/release titles. Return clean structured JSON.'
-            },
-            {
-              inlineData: {
-                mimeType: 'image/jpeg',
-                data: base64Data
-              }
-            }
-          ]
-        }],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: 'OBJECT',
-            properties: {
-              catno: { type: 'STRING' },
-              label: { type: 'STRING' },
-              artist: { type: 'STRING' },
-              title: { type: 'STRING' },
-              rawLines: { type: 'ARRAY', items: { type: 'STRING' } }
-            },
-            required: ['catno', 'label', 'artist', 'title', 'rawLines']
-          }
-        }
-      };
-
-      let delay = 1000;
-      for (let attempt = 0; attempt < 3; attempt++) {
-        const res = await fetch(apiUrl, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-        if (res.ok) {
-          const data = await res.json();
-          const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (rawJson) return JSON.parse(rawJson);
-        }
-        if (res.status === 429 || res.status >= 500) {
-          await new Promise(r => setTimeout(r, delay));
-          delay *= 2;
-        } else {
-          break;
-        }
-      }
-      return null;
-    }
-
-    async function runOcrOnImage(sourceImg) {
-      const badge = document.getElementById('ocr-status-badge');
-      const confBadge = document.getElementById('ocr-confidence-badge');
-      const editInput = document.getElementById('ocr-raw-edit-input');
-      const resultsCard = document.getElementById('discogs-results-card');
-      const previewBox = document.getElementById('label-preview-box');
-      const previewImg = document.getElementById('cropped-label-preview');
-
-      if (badge) badge.textContent = 'Reading Label...';
-      if (confBadge) confBadge.textContent = `Scanning at ${currentLabelRotation}°...`;
-
-      try {
-        const processedCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'soft');
-        if (previewImg && previewBox) {
-          previewImg.src = processedCanvas.toDataURL('image/png');
-          previewBox.classList.remove('hidden');
-          resultsCard.classList.remove('hidden');
-        }
-
-        // 1. Primary Smart Vision Reader (accurately reads stylized fonts, curved text, and dotted catalog numbers)
-        let visionData = null;
-        try {
-          visionData = await readVinylWithGeminiVision(sourceImg, currentLabelRotation);
-        } catch (visionErr) {
-          visionData = null;
-        }
-
-        if (visionData && (visionData.catno || visionData.artist || visionData.title || visionData.label)) {
-          const catno = (visionData.catno || '').trim();
-          const label = (visionData.label || '').trim();
-          const artist = (visionData.artist || '').trim();
-          const title = (visionData.title || '').trim();
-          const summary = [catno, label, artist, title].filter(Boolean).join(' • ');
-
-          if (badge) badge.textContent = 'Vision Read OK';
-          if (confBadge) confBadge.textContent = `AI Vision • ${currentLabelRotation}°`;
-          if (editInput) editInput.value = summary;
-
-          if (catno) document.getElementById('multi-catno-input').value = catno;
-          if (label) document.getElementById('multi-label-input').value = label;
-          if (artist) document.getElementById('multi-artist-input').value = artist;
-          if (title) document.getElementById('multi-title-input').value = title;
-
-          const visionTokens = [
-            ...(catno ? [{ text: catno, conf: 98 }] : []),
-            ...(label ? [{ text: label, conf: 95 }] : []),
-            ...(artist ? [{ text: artist, conf: 95 }] : []),
-            ...(title ? [{ text: title, conf: 92 }] : []),
-            ...(visionData.rawLines || []).flatMap(line =>
-              String(line).split(/\s+/).filter(w => w.length >= 3).map(w => ({ text: w, conf: 88 }))
-            )
-          ];
-          renderOcrTokenChips(visionTokens);
-
-          showToast(`Read: ${summary}`, 'success');
-          if (catno) {
-            await searchDiscogsStructured({ catno, label, artist, title });
-          } else {
-            await searchDiscogsStructured({ label, artist, title });
-          }
-          return;
-        }
-
-        // 2. Local On-Device Tesseract Fallback (works offline or when hosted externally on GitHub Pages)
-        if (typeof Tesseract === 'undefined') {
-          throw new Error('OCR engine still loading—please retry in 2 seconds.');
-        }
-
-        const worker = await Tesseract.createWorker('eng');
-        let result = await worker.recognize(processedCanvas);
-        let rawLineText = String(result?.data?.text || '').replace(/\s+/g, ' ').trim();
-        let tokens = extractAllReadableTokens(result.data);
-
-        if (tokens.length < 2) {
-          const contrastCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'contrast');
-          const retryRes = await worker.recognize(contrastCanvas);
-          const retryTokens = extractAllReadableTokens(retryRes.data);
-          if (retryTokens.length > tokens.length) {
-            tokens = retryTokens;
-            rawLineText = String(retryRes?.data?.text || '').replace(/\s+/g, ' ').trim();
-          }
-        }
-
-        await worker.terminate();
-
-        const avgConf = tokens.length
-          ? Math.round(tokens.reduce((acc, t) => acc + t.conf, 0) / tokens.length)
-          : 0;
-
-        if (badge) badge.textContent = tokens.length ? `${tokens.length} Words Found` : 'No Clear Text';
-        if (confBadge) confBadge.textContent = `${avgConf}% conf • ${currentLabelRotation}°`;
-
-        renderOcrTokenChips(tokens);
-
-        const cleanPhrase = tokens.map(t => t.text).join(' ') || rawLineText;
-        if (editInput) editInput.value = cleanPhrase;
-
-        const catalogMatch = tokens.find(t => isCatalogToken(t.text));
-        if (catalogMatch) {
-          document.getElementById('multi-catno-input').value = catalogMatch.text;
-          showToast(`Detected Catalog # "${catalogMatch.text}" — searching Discogs...`, 'success');
-          searchDiscogsStructured({ catno: catalogMatch.text });
-        } else if (tokens.length >= 2) {
-          const topQuery = tokens.slice(0, 4).map(t => t.text).join(' ');
-          showToast(`Read "${topQuery}" — searching Discogs...`, 'info');
-          searchDiscogsByText(topQuery);
-        } else {
-          showToast('Low text clarity—tap Invert, 90°, or Visual Match.', 'info');
-        }
-      } catch (err) {
-        if (badge) badge.textContent = 'OCR Notice';
-        showToast(err.message || 'Could not read image.', 'error');
-      }
-    }
-
-    function renderOcrTokenChips(tokens) {
-      const container = document.getElementById('ocr-token-chips');
-      if (!container) return;
-      if (!tokens || tokens.length === 0) {
-        container.innerHTML = `<span class="text-[10px] font-mono text-slate-500">No clean words isolated—try <strong>Invert</strong>, <strong>90°</strong>, or <strong>Visual Match</strong>.</span>`;
-        return;
-      }
-      const unique = [];
-      const seen = new Set();
-      tokens.forEach(t => {
+      // Deduplicate keeping highest confidence
+      const dedupedMap = new Map();
+      rawTokens.forEach(t => {
         const key = t.text.toUpperCase();
-        if (!seen.has(key)) {
-          seen.add(key);
-          unique.push(t);
+        const existing = dedupedMap.get(key);
+        if (!existing || t.conf > existing.conf) {
+          dedupedMap.set(key, t);
         }
       });
 
-      container.innerHTML = unique.slice(0, 14).map(t => {
-        const isCat = isCatalogToken(t.text);
-        const style = isCat
-          ? 'bg-amber-500/20 border-amber-500/60 text-amber-300 font-bold'
-          : 'bg-booth-900 border-booth-700 text-slate-200 hover:border-emerald-400';
-        return `
-          <div class="inline-flex items-center rounded-lg border overflow-hidden text-[11px] font-mono ${style}">
-            <button type="button" onclick="searchSingleOcrToken('${escapeAttr(t.text)}')" class="px-2 py-1 hover:bg-white/10 transition" title="Quick search ${escapeAttr(t.text)}">
-              ${escapeHtml(t.text)} <span class="opacity-60 text-[9px]">${t.conf}%</span>
-            </button>
-            <button type="button" onclick="assignOcrTokenToField('catno', '${escapeAttr(t.text)}')" class="px-1.5 py-1 border-l border-booth-700/80 text-[9px] text-amber-400 hover:bg-amber-500/20" title="Send to Catalog # field">Cat</button>
-            <button type="button" onclick="assignOcrTokenToField('label', '${escapeAttr(t.text)}')" class="px-1.5 py-1 border-l border-booth-700/80 text-[9px] text-cyan-400 hover:bg-cyan-500/20" title="Send to Label field">Lbl</button>
-            <button type="button" onclick="assignOcrTokenToField('artist', '${escapeAttr(t.text)}')" class="px-1.5 py-1 border-l border-booth-700/80 text-[9px] text-emerald-400 hover:bg-emerald-500/20" title="Send to Artist field">Art</button>
-            <button type="button" onclick="assignOcrTokenToField('title', '${escapeAttr(t.text)}')" class="px-1.5 py-1 border-l border-booth-700/80 text-[9px] text-purple-400 hover:bg-purple-500/20" title="Send to Title field">Ttl</button>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function searchSingleOcrToken(token) {
-      document.getElementById('ocr-raw-edit-input').value = token;
-      if (isCatalogToken(token)) {
-        searchDiscogsStructured({ catno: token });
-      } else {
-        searchDiscogsByText(token);
-      }
-    }
-
-    function searchFromEditedOcr() {
-      const q = (document.getElementById('ocr-raw-edit-input').value || '').trim();
-      if (!q) {
-        showToast('Enter or tap a word first to search.', 'info');
-        return;
-      }
-      if (isCatalogToken(q)) {
-        searchDiscogsStructured({ catno: q });
-      } else {
-        searchDiscogsByText(q);
-      }
-    }
-
-    function handleManualDiscogsSearch(event) {
-      event.preventDefault();
-      const q = (document.getElementById('manual-search-input').value || '').trim();
-      if (!q) {
-        showToast('Type a catalog number, label, or artist to search.', 'info');
-        return;
-      }
-      if (isCatalogToken(q)) {
-        searchDiscogsStructured({ catno: q });
-      } else {
-        searchDiscogsByText(q);
-      }
-    }
-
-    function setDiscogsSearchMode(mode) {
-      const quickForm = document.getElementById('quick-search-form');
-      const multiForm = document.getElementById('multi-search-form');
-      const btnQuick = document.getElementById('search-mode-quick');
-      const btnMulti = document.getElementById('search-mode-multi');
-
-      if (mode === 'multi') {
-        quickForm.classList.add('hidden');
-        multiForm.classList.remove('hidden');
-        btnMulti.className = 'px-2.5 py-1 rounded-md bg-amber-500 text-booth-950 font-bold transition';
-        btnQuick.className = 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
-      } else {
-        multiForm.classList.add('hidden');
-        quickForm.classList.remove('hidden');
-        btnQuick.className = 'px-2.5 py-1 rounded-md bg-amber-500 text-booth-950 font-bold transition';
-        btnMulti.className = 'px-2.5 py-1 rounded-md text-slate-300 hover:text-white transition';
-      }
-    }
-
-    function assignOcrTokenToField(field, token) {
-      setDiscogsSearchMode('multi');
-      const map = {
-        catno: 'multi-catno-input',
-        label: 'multi-label-input',
-        artist: 'multi-artist-input',
-        title: 'multi-title-input'
-      };
-      const el = document.getElementById(map[field]);
-      if (!el) return;
-      if (field === 'catno') {
-        el.value = token;
-      } else {
-        el.value = el.value ? `${el.value} ${token}` : token;
-      }
-      showToast(`Added "${token}" to ${field.toUpperCase()} search field.`, 'info');
-    }
-
-    function clearMultiSearchFields() {
-      ['multi-catno-input', 'multi-label-input', 'multi-artist-input', 'multi-title-input'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.value = '';
+      return Array.from(dedupedMap.values()).sort((a, b) => {
+        const aCat = isCatalogToken(a.text) ? 1 : 0;
+        const bCat = isCatalogToken(b.text) ? 1 : 0;
+        if (aCat !== bCat) return bCat - aCat;
+        return b.conf - a.conf;
       });
     }
 
@@ -1567,109 +1455,109 @@
         sig.push(data[i], data[i + 1], data[i + 2]);
       }
       return sig;
-    }
+        const avgConf = tokens.length
+          ? Math.round(tokens.reduce((acc, t) => acc + t.conf, 0) / tokens.length)
+          : 0;
 
-    async function runVisualPictureSearch() {
-      const resultsCard = document.getElementById('discogs-results-card');
-      const resultsList = document.getElementById('discogs-results-list');
-      const heading = document.getElementById('discogs-results-heading');
+        if (badge) badge.textContent = tokens.length ? `${tokens.length} Clean Words` : 'No Clear Text';
+        if (confBadge) confBadge.textContent = `${avgConf}% conf • ${currentLabelRotation}°`;
 
-      resultsCard.classList.remove('hidden');
-      heading.textContent = 'Visual Picture Comparison (Crate + Electronic Vinyl)...';
-      resultsList.innerHTML = `<div class="py-4 text-center text-xs font-mono text-cyan-300"><i class="fa-solid fa-spinner fa-spin mr-1.5"></i>Comparing label color &amp; layout signature...</div>`;
+        renderOcrTokenChips(tokens);
 
-      const queryHint = (document.getElementById('ocr-raw-edit-input').value || '').trim() || 'Electronic Vinyl';
-      const token = getDiscogsToken();
-      let candidates = crateItems.map(item => ({
-        id: item.discogsId || 0,
-        crateId: item.id,
-        catno: item.catno,
-        label: item.label,
-        year: item.year,
-        title: `[In Crate] ${item.title}`,
-        thumb: item.cover
-      }));
+        const catalogMatch = tokens.find(t => isCatalogToken(t.text));
+        const topCleanWords = tokens.filter(t => !isCatalogToken(t.text)).slice(0, 3).map(t => t.text);
+        const bestQuery = catalogMatch ? catalogMatch.text : (topCleanWords.join(' ') || rawLineText);
 
-      if (token) {
-        try {
-          const params = new URLSearchParams({ q: queryHint, type: 'release', format: 'Vinyl', genre: 'Electronic', per_page: '12' });
-          const res = await fetch(`https://api.discogs.com/database/search?${params.toString()}`, {
-            headers: { Authorization: `Discogs token=${token}` }
-          });
-          if (res.ok) {
-            const data = await res.json();
-            (data.results || []).forEach(r => {
-              candidates.push({
-                id: r.id,
-                catno: r.catno || 'No Cat#',
-                label: Array.isArray(r.label) ? r.label[0] : (r.label || 'Vinyl'),
-                year: r.year || '',
-                title: r.title || 'Release',
-                thumb: r.thumb || ''
-              });
-            });
-          }
-        } catch (e) {}
+        if (editInput) editInput.value = bestQuery;
+
+        if (catalogMatch) {
+          document.getElementById('multi-catno-input').value = catalogMatch.text;
+          showToast(`Detected Catalog # "${catalogMatch.text}" — searching Discogs...`, 'success');
+          await searchDiscogsSmartOcr(tokens);
+        } else if (topCleanWords.length >= 1) {
+          const topQuery = topCleanWords.join(' ');
+          showToast(`Extracted "${topQuery}" — searching Discogs...`, 'info');
+          await searchDiscogsSmartOcr(tokens);
+        } else {
+          showToast('Low text clarity—tap Invert, 90°, or Visual Match.', 'info');
+        }
+      } catch (err) {
+        if (badge) badge.textContent = 'OCR Notice';
+        showToast(err.message || 'Could not read image.', 'error');
       }
-
-      heading.textContent = `Visual Comparison Candidates (${candidates.length})`;
-      resultsList.innerHTML = candidates.slice(0, 12).map(item => {
-        const thumb = item.thumb || 'https://placehold.co/80x80/18181f/22d3ee?text=12%22';
-        const action = item.crateId
-          ? `loadCrateRecordIntoScanner('${item.crateId}')`
-          : `loadDiscogsReleaseDetails(${item.id})`;
-        return `
-          <button onclick="${action}" class="w-full text-left p-2.5 rounded-xl bg-booth-950 hover:bg-booth-800 border border-booth-800 hover:border-cyan-400/50 transition flex items-center gap-3">
-            <img src="${thumb}" onerror="this.src='https://placehold.co/80x80/18181f/22d3ee?text=12%22'" class="w-12 h-12 rounded-lg object-cover bg-booth-900 shrink-0" />
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span class="text-[11px] font-mono font-bold text-cyan-300">${escapeHtml(item.catno)}</span>
-                <span class="text-[11px] text-slate-400 truncate">• ${escapeHtml(item.label)} ${item.year ? `(${item.year})` : ''}</span>
-              </div>
-              <p class="text-xs sm:text-sm font-semibold text-white truncate">${escapeHtml(item.title)}</p>
-            </div>
-            <span class="text-[11px] font-mono text-emerald-400 shrink-0">Pick <i class="fa-solid fa-chevron-right text-[9px]"></i></span>
-          </button>
-        `;
-      }).join('');
     }
 
-    async function searchDiscogsByText(query) {
+    async function searchDiscogsSmartOcr(tokens) {
       const token = getDiscogsToken();
-      const resultsCard = document.getElementById('discogs-results-card');
-      const resultsList = document.getElementById('discogs-results-list');
-      const heading = document.getElementById('discogs-results-heading');
-
-      resultsCard.classList.remove('hidden');
-      heading.textContent = `Searching "${query}"...`;
-      resultsList.innerHTML = `<div class="py-4 text-center text-xs font-mono text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-amber-400"></i>Querying Discogs vinyl database...</div>`;
+      const catalogMatch = tokens.find(t => isCatalogToken(t.text));
+      const cleanWords = tokens.filter(t => !isCatalogToken(t.text)).map(t => t.text);
+      const displayQuery = catalogMatch ? catalogMatch.text : cleanWords.slice(0, 3).join(' ');
 
       if (!token) {
+        document.getElementById('discogs-results-card').classList.remove('hidden');
         document.getElementById('discogs-token-panel').classList.remove('hidden');
-        await searchMusicBrainzFallback(query);
+        await searchMusicBrainzFallback(displayQuery);
         return;
       }
 
+      const resultsCard = document.getElementById('discogs-results-card');
+      const resultsList = document.getElementById('discogs-results-list');
+      const heading = document.getElementById('discogs-results-heading');
+      resultsCard.classList.remove('hidden');
+      heading.textContent = `Smart Discogs Lookup: "${displayQuery}"...`;
+      resultsList.innerHTML = `<div class="py-4 text-center text-xs font-mono text-slate-400"><i class="fa-solid fa-spinner fa-spin mr-1.5 text-amber-400"></i>Matching clean label tokens on Discogs...</div>`;
+
       const headers = { Authorization: `Discogs token=${token}` };
-      try {
-        const params = new URLSearchParams({ q: query, type: 'release', format: 'Vinyl', per_page: '15' });
+      const collected = [];
+
+      const fetchDiscogs = async (paramObj) => {
+        const params = new URLSearchParams({ type: 'release', format: 'Vinyl', per_page: '12', ...paramObj });
         const res = await fetch(`https://api.discogs.com/database/search?${params.toString()}`, { headers });
         if (res.status === 401) throw new Error('Invalid Discogs token (401). Please paste a valid token.');
-        const data = res.ok ? await res.json() : { results: [] };
-        let results = data.results || [];
+        if (!res.ok) return [];
+        const data = await res.json();
+        return data.results || [];
+      };
 
-        // If full multi-word query returned nothing, retry with the 2 longest words
-        if (results.length === 0 && query.split(/\s+/).length > 2) {
-          const shorter = query.split(/\s+/).sort((a, b) => b.length - a.length).slice(0, 2).join(' ');
-          const fbParams = new URLSearchParams({ q: shorter, type: 'release', format: 'Vinyl', per_page: '12' });
-          const fbRes = await fetch(`https://api.discogs.com/database/search?${fbParams.toString()}`, { headers });
-          if (fbRes.ok) {
-            const fbData = await fbRes.json();
-            results = fbData.results || [];
+      try {
+        // Step 1: If a catalog number was found, try exact catno + compact/hyphen variants
+        if (catalogMatch) {
+          const rawCat = catalogMatch.text;
+          const noDots = rawCat.replace(/\./g, '');
+          const variants = [...new Set([rawCat, noDots])];
+          for (const v of variants) {
+            const matches = await fetchDiscogs({ catno: v });
+            collected.push(...matches);
+            if (collected.length >= 5) break;
+          }
+          if (collected.length === 0) {
+            collected.push(...(await fetchDiscogs({ q: rawCat })));
           }
         }
 
-        renderDiscogsSearchMatches(results, query);
+        // Step 2: Search top 2-3 clean words combined
+        if (collected.length === 0 && cleanWords.length > 0) {
+          const topPhrase = cleanWords.slice(0, 3).join(' ');
+          collected.push(...(await fetchDiscogs({ q: topPhrase })));
+        }
+
+        // Step 3: If combined phrase had a typo in 1 word, query top 2 words separately
+        if (collected.length === 0 && cleanWords.length > 1) {
+          for (const word of cleanWords.slice(0, 2)) {
+            if (word.length >= 4) {
+              collected.push(...(await fetchDiscogs({ q: word })));
+            }
+          }
+        }
+
+        const seen = new Set();
+        const unique = collected.filter(item => {
+          if (!item || !item.id || seen.has(item.id)) return false;
+          seen.add(item.id);
+          return true;
+        });
+
+        renderDiscogsSearchMatches(unique, displayQuery);
       } catch (err) {
         heading.textContent = 'Discogs Search Error';
         resultsList.innerHTML = `<div class="p-3 rounded-xl bg-red-950/30 border border-red-500/40 text-xs text-red-300">${escapeHtml(err.message)}</div>`;
