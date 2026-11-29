@@ -276,7 +276,7 @@
             <!-- Interactive Vinyl / Camera Stage -->
             <div id="scanner-viewport-container" class="relative w-full aspect-square max-h-[380px] mx-auto rounded-2xl bg-booth-950 border border-booth-700 overflow-hidden flex items-center justify-center shadow-inner">
               <!-- Live Camera Video Stream -->
-              <video id="camera-stream" autoplay playsinline webkit-playsinline muted onclick="this.play()" style="display:none;" class="absolute inset-0 z-10 w-full h-full object-cover bg-black cursor-pointer"></video>
+              <video id="camera-stream" playsinline webkit-playsinline muted onclick="this.play()" style="display:none;" class="absolute inset-0 z-10 w-full h-full object-cover bg-black cursor-pointer"></video>
 
               <!-- Rendered Platter & Groove Break Canvas -->
               <canvas id="vinyl-canvas" class="w-full h-full block"></canvas>
@@ -1018,28 +1018,28 @@
       try {
         try {
           cameraStream = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
+            video: { facingMode: 'environment' },
             audio: false
           });
         } catch (primaryErr) {
           cameraStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
 
-        videoEl.setAttribute('playsinline', '');
-        videoEl.setAttribute('webkit-playsinline', '');
+        videoEl.setAttribute('playsinline', 'true');
+        videoEl.setAttribute('webkit-playsinline', 'true');
         videoEl.muted = true;
-        videoEl.srcObject = cameraStream;
         videoEl.style.display = 'block';
         reticleEl.style.display = 'flex';
         snapBtn.style.display = 'flex';
         canvasEl.style.display = 'none';
         btnText.textContent = 'Stop Cam';
+        videoEl.srcObject = cameraStream;
 
-        try {
-          await videoEl.play();
-        } catch (playErr) {
-          showToast('Tap the camera box once to start live video.', 'info');
-        }
+        videoEl.onloadedmetadata = () => {
+          videoEl.play().catch(() => {
+            showToast('Tap the camera box once to start live video.', 'info');
+          });
+        };
       } catch (err) {
         cameraStream = null;
         videoEl.style.display = 'none';
@@ -1051,10 +1051,12 @@
         const diag = document.getElementById('diagnostic-strip');
         const diagTxt = document.getElementById('diagnostic-text');
         if (diag && diagTxt) {
-          diagTxt.textContent = `Live Camera Notice: ${reason}. If you are viewing inside an app preview iframe, open your GitHub Pages HTTPS link directly in Safari.`;
+          diagTxt.textContent = `Live Camera Notice: ${reason}. Opening native iPhone camera shutter instead...`;
           diag.classList.remove('hidden');
         }
-        showToast(`Camera unavailable (${reason}). Use Snap Photo below.`, 'error');
+        // Automatically open native iPhone camera shutter if inline WebRTC video is blocked (e.g., iOS Home Screen PWA mode)
+        const nativeInput = document.getElementById('native-photo-input');
+        if (nativeInput) nativeInput.click();
       }
     }
 
@@ -1249,6 +1251,7 @@
 
       const base64Data = c.toDataURL('image/jpeg', 0.88).split(',')[1];
       const apiKey = '';
+      if (!apiKey) return null;
       const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent?key=${apiKey}`;
 
       const payload = {
