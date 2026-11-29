@@ -1280,6 +1280,7 @@
       const words = Array.isArray(tesseractData?.words) ? tesseractData.words : [];
       const rawText = String(tesseractData?.text || '');
       const tokens = [];
+      const seenKeys = new Set();
       const rimBoilerplate = new Set([
         'UNAUTHORIZED', 'COPYING', 'HIRING', 'LENDING', 'PUBLIC', 'PERFORMANCE',
         'BROADCASTING', 'RECORDING', 'PROHIBITED', 'RESERVED', 'RIGHTS', 'COURTESY',
@@ -1287,28 +1288,38 @@
         'THE', 'AND', 'FOR', 'BACK', 'SEAT', 'OF', 'MY', 'IN'
       ]);
 
+      const pushUniqueToken = (rawTok, conf) => {
+        const cleaned = String(rawTok || '')
+          .replace(/[^A-Za-z0-9\-\.]/g, '')
+          .replace(/^[\-\.]+|[\-\.]+$/g, '')
+          .trim();
+        if (!cleaned || rimBoilerplate.has(cleaned.toUpperCase())) return;
+        if (!isPlausibleWordOrCatalog(cleaned)) return;
+        const key = cleaned.toUpperCase();
+        if (seenKeys.has(key)) return;
+        seenKeys.add(key);
+        tokens.push({ text: cleaned, conf: Math.round(conf) });
+      };
+
       // 1. Reassemble dotted/spaced catalog numbers from full lines (e.g. "F.D.O.O.2" or "F. D. O. O. 2")
       const dottedCatMatches = rawText.match(/\b[A-Z0-9]{1,5}(?:\s*[\.\-]\s*[A-Z0-9]{1,5}){2,6}\b/gi) || [];
       dottedCatMatches.forEach(m => {
         const compact = m.replace(/\s+/g, '');
         if (isCatalogToken(compact)) {
-          tokens.push({ text: compact.toUpperCase(), conf: 88 });
+          pushUniqueToken(compact.toUpperCase(), 90);
         }
       });
 
-      // 2. Extract individual printed words (lower threshold 36% catches typewriter & script fonts)
+      // 2. Parse Tesseract's primary full-text output (always populated in Tesseract.js v5)
+      rawText.split(/[\s\r\n,;/()]+/).forEach(chunk => {
+        pushUniqueToken(chunk, 75);
+      });
+
+      // 3. Supplement with word-level confidence scores when available
       words.forEach(w => {
         const conf = Number(w.confidence || 0);
-        if (conf < 36) return;
-
-        const cleaned = (w.text || '')
-          .replace(/[^A-Za-z0-9\-\.]/g, '')
-          .replace(/^[\-\.]+|[\-\.]+$/g, '')
-          .trim();
-
-        if (!cleaned || rimBoilerplate.has(cleaned.toUpperCase())) return;
-        if (!isPlausibleWordOrCatalog(cleaned)) return;
-        tokens.push({ text: cleaned, conf: Math.round(conf) });
+        if (conf < 32) return;
+        pushUniqueToken(w.text, conf);
       });
 
       return tokens;
@@ -1326,7 +1337,8 @@
       if (confBadge) confBadge.textContent = `Scanning at ${currentLabelRotation}°...`;
 
       try {
-        const processedCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'contrast');
+        // Soft grayscale normalization preserves thin serifs & typewriter stamps better than hard binary clipping
+        const processedCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'soft');
         if (previewImg && previewBox) {
           previewImg.src = processedCanvas.toDataURL('image/png');
           previewBox.classList.remove('hidden');
@@ -1339,21 +1351,22 @@
 
         const worker = await Tesseract.createWorker('eng');
         await worker.setParameters({
-          // AUTO layout segmentation ignores illustrations/faces much better than SPARSE_TEXT
           tessedit_pageseg_mode: Tesseract.PSM.AUTO,
           tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-.&() '
         });
 
         let result = await worker.recognize(processedCanvas);
+        let rawLineText = String(result?.data?.text || '').replace(/\s+/g, ' ').trim();
         let tokens = extractAllReadableTokens(result.data);
 
-        // If first pass found < 2 tokens, retry with soft grayscale pass
+        // If first pass found < 2 tokens, retry with high-contrast threshold pass
         if (tokens.length < 2) {
-          const softCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'soft');
-          const retryRes = await worker.recognize(softCanvas);
+          const contrastCanvas = buildPreprocessedCanvas(sourceImg, currentLabelRotation, invertOcrColors, 'contrast');
+          const retryRes = await worker.recognize(contrastCanvas);
           const retryTokens = extractAllReadableTokens(retryRes.data);
           if (retryTokens.length > tokens.length) {
             tokens = retryTokens;
+            rawLineText = String(retryRes?.data?.text || '').replace(/\s+/g, ' ').trim();
           }
         }
 
@@ -1368,7 +1381,7 @@
 
         renderOcrTokenChips(tokens);
 
-        const cleanPhrase = tokens.map(t => t.text).join(' ');
+        const cleanPhrase = tokens.map(t => t.text).join(' ') || rawLineText;
         if (editInput) editInput.value = cleanPhrase;
 
         const catalogMatch = tokens.find(t => isCatalogToken(t.text));
