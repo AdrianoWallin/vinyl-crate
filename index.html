@@ -16,7 +16,6 @@
     .font-mono {
       font-family: 'JetBrains Mono', monospace;
     }
-    /* Custom subtle scrollbar */
     ::-webkit-scrollbar {
       width: 6px;
       height: 6px;
@@ -184,9 +183,13 @@
               <i class="fa-solid fa-rotate-right text-amber-400"></i>
               <span>Re-Scan Photo</span>
             </button>
-            <button type="button" onclick="openVisualArtworkSearch()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
+            <button type="button" onclick="runVisualArtworkRecognition()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-semibold text-sky-300 flex items-center gap-1.5">
               <i class="fa-solid fa-eye text-sky-400"></i>
-              <span>Visual Artwork Match</span>
+              <span>Identify Cover Art (AI)</span>
+            </button>
+            <button type="button" onclick="sharePhotoForGoogleLens()" class="px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-[11px] font-semibold text-emerald-300 flex items-center gap-1.5">
+              <i class="fa-solid fa-camera-retro text-emerald-400"></i>
+              <span>Google Lens / Share</span>
             </button>
           </div>
         </div>
@@ -285,11 +288,16 @@
     const STORAGE_GEMINI_KEY = 'waxdig_gemini_key_v1';
     const STORAGE_SAVED_KEY = 'waxdig_saved_searches_v1';
     const GEMINI_MODEL = 'gemini-3-flash-preview';
+    const apiKey = ""; // Runtime-injected key when testing in Canvas Preview
 
     let frameMode = 'label'; // 'label' | 'cover' | 'barcode'
     let lastUploadedDataUrl = '';
     let lastUploadedBase64 = '';
     let lastUploadedMime = 'image/jpeg';
+
+    function getActiveGeminiKey() {
+      return getPersistentValue(STORAGE_GEMINI_KEY) || (typeof apiKey === 'string' ? apiKey.trim() : '');
+    }
 
     // -------------------------------------------------------------------------
     // SAFE HTML / ATTRIBUTE ESCAPING & TOAST
@@ -434,7 +442,7 @@
     }
 
     function refreshTokenIndicator() {
-      const gKey = getPersistentValue(STORAGE_GEMINI_KEY);
+      const gKey = getActiveGeminiKey();
       const dToken = getPersistentValue(STORAGE_TOKEN_KEY);
       const dot = document.getElementById('api-dot');
       if (!dot) return;
@@ -574,54 +582,40 @@
         return;
       }
 
-      const apiKey = getPersistentValue(STORAGE_GEMINI_KEY);
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const prompt = `You are an expert underground house & electronic vinyl record digger. Examine this photo of a vinyl record (${frameMode}).
-Extract EVERY meaningful word, artist name, track title, record label, catalog number, or barcode printed on it—ignoring tiny generic legal copyright rim text like "All rights reserved / unauthorized copying".
-If the record has NO words (textless white label or pure cover artwork), visually identify the release, label artwork, or describe the distinctive artwork.
+      const activeKey = getActiveGeminiKey();
+      const prompt = frameMode === 'cover'
+        ? `You are an expert underground house, deep house, disco, and electronic vinyl record digger with encyclopedic visual memory of album covers and 12" sleeves.
+Examine this vinyl cover artwork photo carefully:
+1. Read ANY printed artist name, EP/album title, track title, label name, or catalog number.
+2. EVEN IF THERE ARE NO WORDS OR ONLY ARTWORK/PHOTOGRAPHY/ILLUSTRATION, visually recognize the cover artwork and identify the exact Artist, Release Title, and Record Label!
+Ignore tiny generic copyright rim text.
 
 Return ONLY valid JSON with this exact structure:
 {
-  "full_text_query": "Best combined search query containing all meaningful words/catalog numbers on the record",
+  "full_text_query": "Best combined search query (Artist + Title + Label/Cat#) to find this release",
+  "all_words": ["Artist - Title", "Artist", "Title", "Label or Cat#"],
+  "summary": "1-sentence description identifying the cover art, artist, release, and label"
+}`
+        : `You are an expert underground house & electronic vinyl record digger. Examine this photo of a vinyl record (${frameMode}).
+Extract EVERY meaningful word, artist name, track title, record label, catalog number, or barcode printed on it—ignoring tiny generic legal copyright rim text like "All rights reserved / unauthorized copying".
+If the record has NO words (textless white label, stamped label, or pure artwork), visually identify the release, label logo/color pattern, or describe the distinctive artwork.
+
+Return ONLY valid JSON with this exact structure:
+{
+  "full_text_query": "Best combined search query containing all meaningful words/catalog numbers/artist on the record",
   "all_words": ["Phrase 1", "Word 2", "Catalog #"],
   "summary": "1-sentence description of what was identified on the label/cover"
 }`;
 
       try {
-        const response = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inlineData: { mimeType: lastUploadedMime, data: lastUploadedBase64 } }
-              ]
-            }],
-            generationConfig: {
-              temperature: 0.1,
-              responseMimeType: 'application/json'
-            }
-          })
-        });
-
-        const data = await response.json();
-        if (!response.ok) {
-          const errMsg = data?.error?.message || `API Error (${response.status})`;
-          throw new Error(errMsg);
-        }
-
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-        const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-        const parsed = JSON.parse(cleanedJson);
+        const parsed = await callGeminiVisionWithFallback(activeKey, prompt, lastUploadedMime, lastUploadedBase64);
 
         const words = Array.isArray(parsed.all_words) ? parsed.all_words.filter(Boolean) : [];
         if (barcode && !words.includes(barcode)) words.unshift(barcode);
 
         const combinedQuery = (parsed.full_text_query || words.join(' ') || barcode || '').trim();
         statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span class="text-emerald-400">Scan Complete</span>`;
-        summaryEl.textContent = parsed.summary || 'Extracted all visible text and clues from your photo.';
+        summaryEl.textContent = parsed.summary || 'Extracted all visible text and visual clues from your photo.';
 
         if (combinedQuery) {
           document.getElementById('scout-query').value = combinedQuery;
@@ -629,14 +623,150 @@ Return ONLY valid JSON with this exact structure:
           await runAudioScout();
           document.getElementById('audio-hub').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
-          showToast('No text detected — try Visual Artwork Match or type a clue.');
+          showToast('No text or match found — try "Identify Cover Art (AI)".');
         }
       } catch (err) {
-        statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">Vision Key Needed or Busy</span>`;
-        summaryEl.textContent = `${err.message}. Tap "API Keys" at top-right to paste a free Google AI Studio key, or type any clue below.`;
+        const msg = err.message || '';
+        if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
+          statusEl.innerHTML = `<i class="fa-solid fa-key text-amber-400"></i><span class="text-amber-400">Gemini API Key Required</span>`;
+          summaryEl.textContent = 'Paste your free Google AI Studio key in the popup to unlock AI label & cover art reading.';
+          toggleApiModal();
+        } else {
+          statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">Vision Scan Issue</span>`;
+          summaryEl.textContent = `${msg}. Check your Gemini key in "API Keys" or try again in a moment.`;
+        }
         if (barcode) {
           document.getElementById('scout-query').value = barcode;
           await runAudioScout();
+        }
+      }
+    }
+
+    async function callGeminiVisionWithFallback(keyToUse, prompt, mimeType, base64Data) {
+      const modelsToTry = [GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash'];
+      let lastError = null;
+
+      for (const modelName of modelsToTry) {
+        try {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(keyToUse)}`;
+          const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{
+                parts: [
+                  { text: prompt },
+                  { inlineData: { mimeType, data: base64Data } }
+                ]
+              }],
+              generationConfig: {
+                temperature: 0.15,
+                responseMimeType: 'application/json'
+              }
+            })
+          });
+
+          const data = await response.json();
+          if (!response.ok) {
+            const errMsg = data?.error?.message || `HTTP ${response.status}`;
+            if (response.status === 404 || response.status === 503 || response.status === 429 || /not found|overloaded|not supported|no longer available/i.test(errMsg)) {
+              lastError = new Error(errMsg);
+              continue;
+            }
+            throw new Error(errMsg);
+          }
+
+          const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
+          return JSON.parse(cleanedJson);
+        } catch (err) {
+          lastError = err;
+          if (/API key not valid|API_KEY_INVALID|unregistered callers|permission/i.test(err.message || '')) {
+            throw err;
+          }
+        }
+      }
+
+      throw lastError || new Error('Gemini Vision could not process this photo');
+    }
+
+    async function sharePhotoForGoogleLens() {
+      if (!lastUploadedDataUrl) {
+        showToast('Take or choose a cover photo first.');
+        return;
+      }
+      try {
+        const res = await fetch(lastUploadedDataUrl);
+        const blob = await res.blob();
+        const file = new File([blob], 'record-cover.jpg', { type: 'image/jpeg' });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          await navigator.share({
+            files: [file],
+            title: 'Search Record Cover',
+            text: 'Search this vinyl cover in Google Lens'
+          });
+          return;
+        }
+      } catch (e) {}
+
+      // Fallback: save image so user can drop it into Google Lens / Images
+      const a = document.createElement('a');
+      a.href = lastUploadedDataUrl;
+      a.download = 'record-cover.jpg';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Saved cover photo! Open Google app → Lens icon to match it.');
+    }
+
+    async function runVisualArtworkRecognition() {
+      if (!lastUploadedBase64) {
+        showToast('Take or choose a cover/label photo first.');
+        return;
+      }
+      const activeKey = getActiveGeminiKey();
+
+      const statusEl = document.getElementById('scan-status');
+      const summaryEl = document.getElementById('scan-summary');
+      statusEl.innerHTML = `<i class="fa-solid fa-eye fa-beat text-sky-400"></i><span class="text-sky-400">Identifying cover artwork visually...</span>`;
+
+      const artPrompt = `You are a vinyl record visual recognition specialist (like Shazam for album covers and center labels).
+Look closely at the artwork, photography, typography, colors, illustration, or label logo in this image—even if there are ZERO words printed on it.
+Identify the exact Artist, Album/EP/Single Title, Record Label, and Year if recognizable, plus key visual descriptors.
+
+Return ONLY valid JSON:
+{
+  "full_text_query": "Exact Artist and Release Title (or best visual match query)",
+  "all_words": ["Artist - Release Title", "Artist", "Record Label", "Visual Keyword"],
+  "summary": "What this artwork/cover is (Artist, Release, Label, and visual match details)"
+}`;
+
+      try {
+        const parsed = await callGeminiVisionWithFallback(activeKey, artPrompt, lastUploadedMime, lastUploadedBase64);
+        const words = Array.isArray(parsed.all_words) ? parsed.all_words.filter(Boolean) : [];
+        const combinedQuery = (parsed.full_text_query || words.join(' ') || '').trim();
+
+        statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-sky-400"></i><span class="text-sky-400">Artwork Identified</span>`;
+        summaryEl.textContent = parsed.summary || 'Visual cover match complete.';
+
+        if (combinedQuery) {
+          document.getElementById('scout-query').value = combinedQuery;
+          renderClueChips(words, combinedQuery);
+          await runAudioScout();
+          document.getElementById('audio-hub').scrollIntoView({ behavior: 'smooth', block: 'start' });
+        } else {
+          showToast('Could not identify artwork — try cropping closer to the cover.');
+        }
+      } catch (err) {
+        const msg = err.message || '';
+        if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
+          statusEl.innerHTML = `<i class="fa-solid fa-key text-amber-400"></i><span class="text-amber-400">Gemini API Key Required</span>`;
+          summaryEl.textContent = 'Paste your free Google AI Studio key in the popup to unlock AI cover art recognition.';
+          toggleApiModal();
+        } else {
+          statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">Artwork Match Error</span>`;
+          summaryEl.textContent = msg;
         }
       }
     }
@@ -686,14 +816,6 @@ Return ONLY valid JSON with this exact structure:
       const current = input.value.trim();
       input.value = current ? `${current} ${text}` : text;
       runAudioScout();
-    }
-
-    function openVisualArtworkSearch() {
-      const q = document.getElementById('scout-query').value.trim();
-      const url = q
-        ? `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q + ' vinyl record house')}`
-        : 'https://images.google.com/';
-      window.open(url, '_blank', 'noopener,noreferrer');
     }
 
     function clearQuery() {
