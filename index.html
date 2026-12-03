@@ -71,7 +71,7 @@
       </div>
 
       <p class="text-xs text-zinc-400 leading-relaxed">
-        Keys are saved privately in your browser's local storage. A free Gemini key reads stylized labels, covers, and textless artwork; a free Discogs token unlocks in-app track previews.
+        Keys are saved in both local storage and a 1-year browser cookie. Use <strong>Copy Permanent Link</strong> below if you ever switch browsers or Home Screen icons so your keys never disconnect.
       </p>
 
       <div class="space-y-3">
@@ -82,7 +82,9 @@
           </div>
           <input
             id="input-gemini-key"
-            type="password"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
             placeholder="AIzaSy..."
             class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
           />
@@ -90,21 +92,30 @@
 
         <div>
           <div class="flex items-center justify-between mb-1">
-            <label for="input-discogs-token" class="text-xs font-semibold text-zinc-200">Discogs Personal Access Token (Optional)</label>
+            <label for="input-discogs-token" class="text-xs font-semibold text-zinc-200">Discogs Personal Access Token</label>
             <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-400 hover:underline">Get free token &rarr;</a>
           </div>
           <input
             id="input-discogs-token"
-            type="password"
+            type="text"
+            autocomplete="off"
+            spellcheck="false"
             placeholder="Paste Discogs token..."
             class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
           />
         </div>
       </div>
 
-      <div class="flex items-center justify-end gap-2 pt-2">
-        <button type="button" onclick="toggleApiModal()" class="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300">Cancel</button>
-        <button type="button" onclick="saveApiKeys()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold">Save Keys</button>
+      <div class="pt-1 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="copyPermanentKeyLink()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+          <i class="fa-solid fa-link"></i>
+          <span>Copy Permanent Link</span>
+        </button>
+
+        <div class="flex items-center gap-2">
+          <button type="button" onclick="toggleApiModal()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300">Cancel</button>
+          <button type="button" onclick="saveApiKeys()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold">Save Keys</button>
+        </div>
       </div>
     </div>
   </div>
@@ -306,18 +317,104 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
     }
 
     // -------------------------------------------------------------------------
-    // API KEYS MODAL & STORAGE
+    // PERSISTENT KEY STORAGE (LOCALSTORAGE + 365-DAY COOKIE + URL HASH BACKUP)
     // -------------------------------------------------------------------------
+    function setPersistentValue(key, val) {
+      try {
+        if (val) localStorage.setItem(key, val);
+        else localStorage.removeItem(key);
+      } catch (e) {}
+
+      try {
+        if (val) {
+          const maxAge = 60 * 60 * 24 * 365;
+          document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(val)}; path=/; max-age=${maxAge}; SameSite=Lax`;
+        } else {
+          document.cookie = `${encodeURIComponent(key)}=; path=/; max-age=0; SameSite=Lax`;
+        }
+      } catch (e) {}
+    }
+
+    function getPersistentValue(key) {
+      try {
+        const ls = localStorage.getItem(key);
+        if (ls && ls.trim()) return ls.trim();
+      } catch (e) {}
+
+      try {
+        const prefix = encodeURIComponent(key) + '=';
+        const found = document.cookie.split('; ').find(row => row.startsWith(prefix));
+        if (found) {
+          const val = decodeURIComponent(found.slice(prefix.length)).trim();
+          if (val) {
+            try { localStorage.setItem(key, val); } catch (e) {}
+            return val;
+          }
+        }
+      } catch (e) {}
+
+      return '';
+    }
+
+    function restoreKeysFromUrlHash() {
+      try {
+        const hash = window.location.hash.replace(/^#/, '');
+        if (!hash) return;
+        const params = new URLSearchParams(hash);
+        const dToken = (params.get('discogs') || '').trim();
+        const gKey = (params.get('gemini') || '').trim();
+        let restored = false;
+
+        if (dToken) {
+          setPersistentValue(STORAGE_TOKEN_KEY, dToken);
+          restored = true;
+        }
+        if (gKey) {
+          setPersistentValue(STORAGE_GEMINI_KEY, gKey);
+          restored = true;
+        }
+        if (restored) {
+          refreshTokenIndicator();
+          showToast('API keys restored from link!');
+        }
+      } catch (e) {}
+    }
+
+    function copyPermanentKeyLink() {
+      const gKey = document.getElementById('input-gemini-key').value.trim() || getPersistentValue(STORAGE_GEMINI_KEY);
+      const dToken = document.getElementById('input-discogs-token').value.trim() || getPersistentValue(STORAGE_TOKEN_KEY);
+
+      if (!gKey && !dToken) {
+        showToast('Paste at least one key first.');
+        return;
+      }
+
+      const params = new URLSearchParams();
+      if (dToken) params.set('discogs', dToken);
+      if (gKey) params.set('gemini', gKey);
+
+      const baseUrl = window.location.href.split('#')[0];
+      const permanentUrl = `${baseUrl}#${params.toString()}`;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(permanentUrl)
+          .then(() => showToast('Permanent link copied! Bookmark it in Safari.'))
+          .catch(() => prompt('Copy and bookmark this permanent link:', permanentUrl));
+      } else {
+        prompt('Copy and bookmark this permanent link:', permanentUrl);
+      }
+    }
+
     function toggleApiModal() {
       const modal = document.getElementById('api-modal');
       const isHidden = modal.classList.contains('hidden');
       if (isHidden) {
-        document.getElementById('input-gemini-key').value = localStorage.getItem(STORAGE_GEMINI_KEY) || '';
-        document.getElementById('input-discogs-token').value = localStorage.getItem(STORAGE_TOKEN_KEY) || '';
+        document.getElementById('input-gemini-key').value = getPersistentValue(STORAGE_GEMINI_KEY);
+        document.getElementById('input-discogs-token').value = getPersistentValue(STORAGE_TOKEN_KEY);
         modal.classList.remove('hidden');
       } else {
         modal.classList.add('hidden');
@@ -327,20 +424,18 @@
     function saveApiKeys() {
       const gKey = document.getElementById('input-gemini-key').value.trim();
       const dToken = document.getElementById('input-discogs-token').value.trim();
-      if (gKey) localStorage.setItem(STORAGE_GEMINI_KEY, gKey);
-      else localStorage.removeItem(STORAGE_GEMINI_KEY);
 
-      if (dToken) localStorage.setItem(STORAGE_TOKEN_KEY, dToken);
-      else localStorage.removeItem(STORAGE_TOKEN_KEY);
+      setPersistentValue(STORAGE_GEMINI_KEY, gKey);
+      setPersistentValue(STORAGE_TOKEN_KEY, dToken);
 
       refreshTokenIndicator();
       toggleApiModal();
-      showToast('API keys saved locally.');
+      showToast('API keys saved permanently.');
     }
 
     function refreshTokenIndicator() {
-      const gKey = localStorage.getItem(STORAGE_GEMINI_KEY);
-      const dToken = localStorage.getItem(STORAGE_TOKEN_KEY);
+      const gKey = getPersistentValue(STORAGE_GEMINI_KEY);
+      const dToken = getPersistentValue(STORAGE_TOKEN_KEY);
       const dot = document.getElementById('api-dot');
       if (!dot) return;
       if (gKey && dToken) {
@@ -467,7 +562,6 @@
       const summaryEl = document.getElementById('scan-summary');
       statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Reading record (${frameMode})...</span>`;
 
-      // 1. Check native barcode first if in barcode mode (or any mode)
       const imgEl = document.getElementById('preview-img');
       const barcode = await tryNativeBarcodeScan(imgEl);
       if (barcode && frameMode === 'barcode') {
@@ -480,9 +574,7 @@
         return;
       }
 
-      // 2. Call Gemini Vision (works with user key OR automatic runtime key in Preview)
-      const userGeminiKey = (localStorage.getItem(STORAGE_GEMINI_KEY) || '').trim();
-      const apiKey = userGeminiKey || '';
+      const apiKey = getPersistentValue(STORAGE_GEMINI_KEY);
       const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
       const prompt = `You are an expert underground house & electronic vinyl record digger. Examine this photo of a vinyl record (${frameMode}).
@@ -823,7 +915,7 @@ Return ONLY valid JSON with this exact structure:
     async function searchDiscogsPressings(query) {
       const container = document.getElementById('discogs-results');
       const countEl = document.getElementById('discogs-count');
-      const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || '').trim();
+      const token = getPersistentValue(STORAGE_TOKEN_KEY);
 
       if (!token) {
         countEl.textContent = 'Token optional';
@@ -915,7 +1007,7 @@ Return ONLY valid JSON with this exact structure:
         return;
       }
 
-      const token = (localStorage.getItem(STORAGE_TOKEN_KEY) || '').trim();
+      const token = getPersistentValue(STORAGE_TOKEN_KEY);
       box.classList.remove('hidden');
       box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist & YouTube videos...</div>`;
 
@@ -963,6 +1055,7 @@ Return ONLY valid JSON with this exact structure:
     // INITIALIZE ON PAGE LOAD
     // -------------------------------------------------------------------------
     document.addEventListener('DOMContentLoaded', () => {
+      restoreKeysFromUrlHash();
       refreshTokenIndicator();
       renderSavedSearches();
       updateSaveButtonState();
