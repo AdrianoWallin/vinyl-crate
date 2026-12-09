@@ -2,8 +2,17 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>WaxDig — Underground House Vinyl Scout</title>
+
+  <!-- PWA & iOS Home Screen Native App Metadata -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="WaxDig" />
+  <meta name="theme-color" content="#09090b" />
+  <link id="apple-touch-icon" rel="apple-touch-icon" href="" />
+  <link id="pwa-manifest" rel="manifest" href="" />
+
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet" />
@@ -12,6 +21,8 @@
       font-family: 'Inter', sans-serif;
       background-color: #09090b;
       color: #f4f4f5;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: calc(4rem + env(safe-area-inset-bottom));
     }
     .font-mono {
       font-family: 'JetBrains Mono', monospace;
@@ -29,32 +40,106 @@
     }
   </style>
 </head>
-<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased pb-16">
+<body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
 
   <!-- TOP NAVIGATION BAR -->
   <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80">
-    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-2.5">
-        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400">
+    <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
           <i class="fa-solid fa-record-vinyl text-lg"></i>
         </div>
-        <div>
+        <div class="min-w-0">
           <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-          <p class="text-[11px] font-mono text-zinc-400 mt-0.5">Underground House Vinyl Audio Scout</p>
+          <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
       </div>
 
-      <button
-        type="button"
-        onclick="toggleApiModal()"
-        id="btn-api-status"
-        class="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-2 transition"
-      >
-        <span id="api-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
-        <span>API Keys</span>
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="toggleInstallModal()"
+          id="btn-install-app"
+          class="px-2.5 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-xs font-bold text-amber-300 flex items-center gap-1.5 transition"
+        >
+          <i class="fa-solid fa-mobile-screen-button"></i>
+          <span class="hidden sm:inline">Install App</span>
+          <span class="sm:hidden">App</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="toggleApiModal()"
+          id="btn-api-status"
+          class="px-3 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-200 flex items-center gap-2 transition"
+        >
+          <span id="api-dot" class="w-2 h-2 rounded-full bg-amber-400"></span>
+          <span>API Keys</span>
+        </button>
+      </div>
     </div>
   </header>
+
+  <!-- INSTALL AS PHONE APP & SCREENSHOT WORKFLOW MODAL -->
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-5 space-y-4 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h2 class="text-base font-bold text-white flex items-center gap-2">
+          <i class="fa-solid fa-mobile-screen-button text-amber-400"></i>
+          <span>Add WaxDig to Your Home Screen</span>
+        </h2>
+        <button type="button" onclick="toggleInstallModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs text-zinc-300 leading-relaxed">
+        <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-2">
+          <div class="font-bold text-amber-400 flex items-center gap-1.5">
+            <i class="fa-brands fa-apple"></i>
+            <span>iPhone / iPad (Safari)</span>
+          </div>
+          <ol class="list-decimal list-inside space-y-1 text-zinc-300">
+            <li>Open your GitHub Pages link in <strong>Safari</strong> (make sure your API keys are saved first!).</li>
+            <li>Tap the <strong>Share</strong> icon (<i class="fa-solid fa-arrow-up-from-bracket text-sky-400"></i>) at the bottom of Safari.</li>
+            <li>Scroll down and tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li>
+            <li>WaxDig now launches full-screen from your Home Screen with its own vinyl icon!</li>
+          </ol>
+        </div>
+
+        <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-2">
+          <div class="font-bold text-emerald-400 flex items-center gap-1.5">
+            <i class="fa-solid fa-scissors"></i>
+            <span>Scan Screenshots Without Saving Photos</span>
+          </div>
+          <ul class="list-disc list-inside space-y-1 text-zinc-300">
+            <li><strong>iPhone Zero-Save Trick:</strong> Take a screenshot &rarr; tap the floating thumbnail &rarr; tap <strong>Done</strong> &rarr; <strong>Copy and Delete</strong> &rarr; switch to WaxDig and tap <strong>Paste Screenshot</strong>!</li>
+            <li><strong>iOS Share Sheet Shortcut:</strong> Tap <strong>Copy iOS Shortcut Helper</strong> below to create a 1-tap <em>"Scan in WaxDig"</em> option directly inside your iPhone Screenshot Share menu.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800">
+        <button
+          type="button"
+          id="btn-native-pwa-install"
+          onclick="triggerNativeInstallPrompt()"
+          class="hidden px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-xs font-bold"
+        >
+          Install App Now
+        </button>
+        <button
+          type="button"
+          onclick="copyShortcutInstructions()"
+          class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-sky-400 flex items-center gap-1.5"
+        >
+          <i class="fa-solid fa-wand-magic-sparkles"></i>
+          <span>Copy iOS Share Setup</span>
+        </button>
+        <button type="button" onclick="toggleInstallModal()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold ml-auto">Done</button>
+      </div>
+    </div>
+  </div>
 
   <!-- API KEYS DRAWER / MODAL -->
   <div id="api-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
@@ -70,7 +155,7 @@
       </div>
 
       <p class="text-xs text-zinc-400 leading-relaxed">
-        Keys are saved in both local storage and a 1-year browser cookie. Use <strong>Copy Permanent Link</strong> below if you ever switch browsers or Home Screen icons so your keys never disconnect.
+        Keys are saved in both local storage and a 1-year browser cookie. Use <strong>Copy Permanent Link</strong> below before adding to your Home Screen so your keys stay connected automatically.
       </p>
 
       <div class="space-y-3">
@@ -122,12 +207,15 @@
   <!-- MAIN WORKSPACE -->
   <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
 
-    <!-- STEP 1: SNAP RECORD LABEL, COVER ARTWORK, OR BARCODE -->
-    <section class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg">
+    <!-- STEP 1: SNAP, PASTE SCREENSHOT, OR CHOOSE RECORD -->
+    <section
+      id="drop-zone-card"
+      class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg transition"
+    >
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 font-mono text-[11px] font-bold">STEP 1</span>
-          <h2 class="text-sm font-bold text-white">Snap Record Label, Sleeve, or Barcode</h2>
+          <h2 class="text-sm font-bold text-white">Snap, Paste Screenshot, or Upload</h2>
         </div>
 
         <!-- Framing Mode Selector -->
@@ -142,26 +230,39 @@
       <input id="input-camera" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
       <input id="input-library" type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
 
-      <!-- 2-Button Capture Bar -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <!-- 3-Button Capture & Instant Screenshot Paste Bar -->
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <button
           type="button"
           onclick="document.getElementById('input-camera').click()"
-          class="w-full py-3.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-zinc-950 font-extrabold text-sm flex items-center justify-center gap-2.5 shadow-md transition"
+          class="w-full py-3.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-zinc-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition"
         >
           <i class="fa-solid fa-camera text-base"></i>
-          <span>Take Photo with Camera</span>
+          <span>Take Photo</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="pasteScreenshotFromClipboard()"
+          class="w-full py-3.5 px-3.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 active:scale-[0.99] border border-sky-500/50 text-sky-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition"
+        >
+          <i class="fa-solid fa-paste text-base text-sky-400"></i>
+          <span>Paste Screenshot</span>
         </button>
 
         <button
           type="button"
           onclick="document.getElementById('input-library').click()"
-          class="w-full py-3.5 px-4 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] border border-zinc-700 text-zinc-100 font-bold text-sm flex items-center justify-center gap-2.5 transition"
+          class="w-full py-3.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] border border-zinc-700 text-zinc-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition"
         >
           <i class="fa-regular fa-images text-base text-amber-400"></i>
-          <span>Choose from Photo Library</span>
+          <span>Photo Library</span>
         </button>
       </div>
+
+      <p class="text-[11px] font-mono text-zinc-500 text-center">
+        Tip: On iPhone, take a screenshot &rarr; tap <strong>Copy and Delete</strong> &rarr; tap <strong>Paste Screenshot</strong> above (no photo saved!).
+      </p>
 
       <!-- Photo Preview & AI Scan Status -->
       <div id="preview-box" class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex flex-col sm:flex-row items-center gap-4">
@@ -281,7 +382,7 @@
   </main>
 
   <!-- NON-INTRUSIVE TOAST NOTIFICATION -->
-  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white shadow-2xl"></div>
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-xs font-semibold text-white shadow-2xl max-w-[90vw] text-center"></div>
 
   <script>
     const STORAGE_TOKEN_KEY = 'waxdig_discogs_token_v1';
@@ -294,9 +395,115 @@
     let lastUploadedDataUrl = '';
     let lastUploadedBase64 = '';
     let lastUploadedMime = 'image/jpeg';
+    let deferredInstallPrompt = null;
 
     function getActiveGeminiKey() {
       return getPersistentValue(STORAGE_GEMINI_KEY) || (typeof apiKey === 'string' ? apiKey.trim() : '');
+    }
+
+    // -------------------------------------------------------------------------
+    // DYNAMIC PWA ICON & MANIFEST GENERATION (MAKES IT AN INSTALLABLE PHONE APP)
+    // -------------------------------------------------------------------------
+    function setupPwaAppIconAndManifest() {
+      try {
+        const c = document.createElement('canvas');
+        c.width = 512;
+        c.height = 512;
+        const ctx = c.getContext('2d');
+
+        // Background
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Vinyl disc
+        ctx.beginPath();
+        ctx.arc(256, 256, 210, 0, Math.PI * 2);
+        ctx.fillStyle = '#18181b';
+        ctx.fill();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#3f3f46';
+        ctx.stroke();
+
+        // Grooves
+        [175, 145, 115].forEach(r => {
+          ctx.beginPath();
+          ctx.arc(256, 256, r, 0, Math.PI * 2);
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = '#27272a';
+          ctx.stroke();
+        });
+
+        // Amber center label
+        ctx.beginPath();
+        ctx.arc(256, 256, 82, 0, Math.PI * 2);
+        ctx.fillStyle = '#f59e0b';
+        ctx.fill();
+
+        // Spindle hole
+        ctx.beginPath();
+        ctx.arc(256, 256, 18, 0, Math.PI * 2);
+        ctx.fillStyle = '#09090b';
+        ctx.fill();
+
+        const iconDataUrl = c.toDataURL('image/png');
+        const appleIcon = document.getElementById('apple-touch-icon');
+        if (appleIcon) appleIcon.href = iconDataUrl;
+
+        const manifestObj = {
+          name: 'WaxDig — Vinyl Audio Scout',
+          short_name: 'WaxDig',
+          description: 'Underground House Vinyl Label, Cover & Screenshot Scanner',
+          start_url: window.location.href.split('#')[0],
+          display: 'standalone',
+          background_color: '#09090b',
+          theme_color: '#09090b',
+          icons: [
+            {
+              src: iconDataUrl,
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+
+        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        const manifestUrl = URL.createObjectURL(blob);
+        const manifestLink = document.getElementById('pwa-manifest');
+        if (manifestLink) manifestLink.href = manifestUrl;
+      } catch (e) {}
+    }
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btn-native-pwa-install');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    async function triggerNativeInstallPrompt() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      toggleInstallModal();
+    }
+
+    function toggleInstallModal() {
+      const modal = document.getElementById('install-modal');
+      if (modal) modal.classList.toggle('hidden');
+    }
+
+    function copyShortcutInstructions() {
+      const appUrl = window.location.href;
+      const text = `iOS Shortcut "Scan in WaxDig":\n1. Open Apple Shortcuts app -> Tap +\n2. Tap "i" (Details) -> Enable "Show in Share Sheet" (Accept: Images)\n3. Add Action: "Copy to Clipboard" (Input: Shortcut Input)\n4. Add Action: "Open URLs" -> ${appUrl}\nNow whenever you take a screenshot, tap Share -> Scan in WaxDig -> Paste Screenshot!`;
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text)
+          .then(() => showToast('iOS Shortcut steps + your app link copied!'))
+          .catch(() => prompt('Copy iOS Shortcut setup:', text));
+      } else {
+        prompt('Copy iOS Shortcut setup:', text);
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -325,7 +532,7 @@
       el.textContent = msg;
       el.classList.remove('hidden');
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 3000);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
     }
 
     // -------------------------------------------------------------------------
@@ -410,7 +617,7 @@
 
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(permanentUrl)
-          .then(() => showToast('Permanent link copied! Bookmark it in Safari.'))
+          .then(() => showToast('Permanent link copied! Bookmark it or Add to Home Screen.'))
           .catch(() => prompt('Copy and bookmark this permanent link:', permanentUrl));
       } else {
         prompt('Copy and bookmark this permanent link:', permanentUrl);
@@ -483,12 +690,12 @@
     }
 
     // -------------------------------------------------------------------------
-    // IMAGE RESIZE & UPLOAD HANDLER
+    // IMAGE RESIZE, FILE UPLOAD, CLIPBOARD SCREENSHOT PASTE & DRAG-DROP
     // -------------------------------------------------------------------------
-    function resizeImageToJpeg(file, maxDim = 1280) {
+    function resizeImageToJpeg(fileOrBlob, maxDim = 1280) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Could not read selected image file.'));
+        reader.onerror = () => reject(new Error('Could not read image data.'));
         reader.onload = () => {
           const img = new Image();
           img.onerror = () => reject(new Error('Invalid image format.'));
@@ -514,17 +721,13 @@
           };
           img.src = reader.result;
         };
-        reader.readAsDataURL(file);
+        reader.readAsDataURL(fileOrBlob);
       });
     }
 
-    async function handleImageUpload(event) {
-      const file = event.target.files && event.target.files[0];
-      if (!file) return;
-      event.target.value = ''; // Allow re-selecting the same photo
-
+    async function processImageBlob(fileOrBlob) {
       try {
-        const resized = await resizeImageToJpeg(file, 1280);
+        const resized = await resizeImageToJpeg(fileOrBlob, 1280);
         lastUploadedDataUrl = resized.dataUrl;
         lastUploadedBase64 = resized.base64;
         lastUploadedMime = resized.mimeType;
@@ -536,13 +739,83 @@
 
         await analyzeRecordImage();
       } catch (err) {
-        showToast(err.message || 'Failed to load photo.');
+        showToast(err.message || 'Failed to load image.');
       }
+    }
+
+    async function handleImageUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      event.target.value = '';
+      await processImageBlob(file);
+    }
+
+    async function pasteScreenshotFromClipboard() {
+      if (!navigator.clipboard || !navigator.clipboard.read) {
+        showToast('Clipboard image paste requires Safari/Chrome over HTTPS.');
+        return;
+      }
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imageType = item.types.find(t => t.startsWith('image/'));
+          if (imageType) {
+            const blob = await item.getType(imageType);
+            showToast('Screenshot pasted! Scanning record...');
+            await processImageBlob(blob);
+            return;
+          }
+        }
+        showToast('No image found in clipboard. Copy a screenshot first!');
+      } catch (err) {
+        showToast('Tap "Paste" if iOS prompts you, or copy a screenshot first.');
+      }
+    }
+
+    function initPasteAndDropListeners() {
+      // Global Cmd+V / Ctrl+V paste support
+      window.addEventListener('paste', async (e) => {
+        const items = e.clipboardData && e.clipboardData.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            e.preventDefault();
+            const file = item.getAsFile();
+            if (file) {
+              showToast('Screenshot pasted! Scanning...');
+              await processImageBlob(file);
+            }
+            return;
+          }
+        }
+      });
+
+      // Drag & drop support onto Step 1 card
+      const dropZone = document.getElementById('drop-zone-card');
+      if (!dropZone) return;
+      ['dragenter', 'dragover'].forEach(evtName => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropZone.classList.add('border-amber-400', 'bg-zinc-900');
+        });
+      });
+      ['dragleave', 'drop'].forEach(evtName => {
+        dropZone.addEventListener(evtName, (e) => {
+          e.preventDefault();
+          dropZone.classList.remove('border-amber-400', 'bg-zinc-900');
+        });
+      });
+      dropZone.addEventListener('drop', async (e) => {
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file && file.type.startsWith('image/')) {
+          await processImageBlob(file);
+        }
+      });
     }
 
     async function reanalyzeLastImage() {
       if (!lastUploadedBase64) {
-        showToast('Take or choose a photo first.');
+        showToast('Take, paste, or choose a photo first.');
         return;
       }
       await analyzeRecordImage();
@@ -585,10 +858,9 @@
       const activeKey = getActiveGeminiKey();
       const prompt = frameMode === 'cover'
         ? `You are an expert underground house, deep house, disco, and electronic vinyl record digger with encyclopedic visual memory of album covers and 12" sleeves.
-Examine this vinyl cover artwork photo carefully:
-1. Read ANY printed artist name, EP/album title, track title, label name, or catalog number.
+Examine this photo or website screenshot of a vinyl cover carefully:
+1. Read ANY printed artist name, EP/album title, track title, label name, or catalog number (ignore phone status bar icons, browser UI, or generic copyright rim text).
 2. EVEN IF THERE ARE NO WORDS OR ONLY ARTWORK/PHOTOGRAPHY/ILLUSTRATION, visually recognize the cover artwork and identify the exact Artist, Release Title, and Record Label!
-Ignore tiny generic copyright rim text.
 
 Return ONLY valid JSON with this exact structure:
 {
@@ -596,8 +868,8 @@ Return ONLY valid JSON with this exact structure:
   "all_words": ["Artist - Title", "Artist", "Title", "Label or Cat#"],
   "summary": "1-sentence description identifying the cover art, artist, release, and label"
 }`
-        : `You are an expert underground house & electronic vinyl record digger. Examine this photo of a vinyl record (${frameMode}).
-Extract EVERY meaningful word, artist name, track title, record label, catalog number, or barcode printed on it—ignoring tiny generic legal copyright rim text like "All rights reserved / unauthorized copying".
+        : `You are an expert underground house & electronic vinyl record digger. Examine this photo or website screenshot of a vinyl record (${frameMode}).
+Extract EVERY meaningful word, artist name, track title, record label, catalog number, or barcode shown on the record/listing—ignoring phone battery/time status bars, browser buttons, or tiny generic legal copyright rim text.
 If the record has NO words (textless white label, stamped label, or pure artwork), visually identify the release, label logo/color pattern, or describe the distinctive artwork.
 
 Return ONLY valid JSON with this exact structure:
@@ -615,7 +887,7 @@ Return ONLY valid JSON with this exact structure:
 
         const combinedQuery = (parsed.full_text_query || words.join(' ') || barcode || '').trim();
         statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span class="text-emerald-400">Scan Complete</span>`;
-        summaryEl.textContent = parsed.summary || 'Extracted all visible text and visual clues from your photo.';
+        summaryEl.textContent = parsed.summary || 'Extracted all visible text and visual clues from your image.';
 
         if (combinedQuery) {
           document.getElementById('scout-query').value = combinedQuery;
@@ -692,7 +964,7 @@ Return ONLY valid JSON with this exact structure:
 
     async function sharePhotoForGoogleLens() {
       if (!lastUploadedDataUrl) {
-        showToast('Take or choose a cover photo first.');
+        showToast('Take, paste, or choose a cover photo first.');
         return;
       }
       try {
@@ -710,19 +982,18 @@ Return ONLY valid JSON with this exact structure:
         }
       } catch (e) {}
 
-      // Fallback: save image so user can drop it into Google Lens / Images
       const a = document.createElement('a');
       a.href = lastUploadedDataUrl;
       a.download = 'record-cover.jpg';
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
-      showToast('Saved cover photo! Open Google app → Lens icon to match it.');
+      showToast('Saved cover photo! Open Google app -> Lens icon to match it.');
     }
 
     async function runVisualArtworkRecognition() {
       if (!lastUploadedBase64) {
-        showToast('Take or choose a cover/label photo first.');
+        showToast('Take, paste, or choose a cover/label photo first.');
         return;
       }
       const activeKey = getActiveGeminiKey();
@@ -732,7 +1003,7 @@ Return ONLY valid JSON with this exact structure:
       statusEl.innerHTML = `<i class="fa-solid fa-eye fa-beat text-sky-400"></i><span class="text-sky-400">Identifying cover artwork visually...</span>`;
 
       const artPrompt = `You are a vinyl record visual recognition specialist (like Shazam for album covers and center labels).
-Look closely at the artwork, photography, typography, colors, illustration, or label logo in this image—even if there are ZERO words printed on it.
+Look closely at the artwork, photography, typography, colors, illustration, or label logo in this image or screenshot—even if there are ZERO words printed on it.
 Identify the exact Artist, Album/EP/Single Title, Record Label, and Year if recognizable, plus key visual descriptors.
 
 Return ONLY valid JSON:
@@ -994,6 +1265,13 @@ Return ONLY valid JSON:
           accent: 'text-purple-400 border-purple-500/30 hover:border-purple-500/70'
         },
         {
+          name: 'Bandcamp',
+          desc: 'Independent labels, vinyl & full track streams',
+          url: `https://bandcamp.com/search?q=${qEnc}`,
+          icon: 'fa-brands fa-bandcamp',
+          accent: 'text-cyan-400 border-cyan-500/30 hover:border-cyan-500/70'
+        },
+        {
           name: 'eBay Vinyl',
           desc: 'Live auction & Buy It Now listings',
           url: `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(query + ' vinyl')}`,
@@ -1177,10 +1455,13 @@ Return ONLY valid JSON:
     // INITIALIZE ON PAGE LOAD
     // -------------------------------------------------------------------------
     document.addEventListener('DOMContentLoaded', () => {
+      setupPwaAppIconAndManifest();
       restoreKeysFromUrlHash();
       refreshTokenIndicator();
       renderSavedSearches();
       updateSaveButtonState();
+      initPasteAndDropListeners();
+
       const queryInput = document.getElementById('scout-query');
       if (queryInput) {
         queryInput.addEventListener('input', updateSaveButtonState);
