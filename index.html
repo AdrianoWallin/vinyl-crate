@@ -38,6 +38,22 @@
       background: #3f3f46;
       border-radius: 9999px;
     }
+    @keyframes shutterFlash {
+      0% { opacity: 0.9; }
+      100% { opacity: 0; }
+    }
+    .shutter-flash-active {
+      animation: shutterFlash 260ms ease-out forwards;
+    }
+    /* Prevent iOS Safari from ever showing native video controls or play button */
+    #live-video::-webkit-media-controls,
+    #live-video::-webkit-media-controls-enclosure,
+    #live-video::-webkit-media-controls-panel,
+    #live-video::-webkit-media-controls-start-playback-button {
+      display: none !important;
+      -webkit-appearance: none !important;
+      opacity: 0 !important;
+    }
   </style>
 </head>
 <body class="min-h-screen bg-zinc-950 text-zinc-100 antialiased">
@@ -114,7 +130,7 @@
           </div>
           <ul class="list-disc list-inside space-y-1 text-zinc-300">
             <li><strong>iPhone Zero-Save Trick:</strong> Take a screenshot &rarr; tap the floating thumbnail &rarr; tap <strong>Done</strong> &rarr; <strong>Copy and Delete</strong> &rarr; switch to WaxDig and tap <strong>Paste Screenshot</strong>!</li>
-            <li><strong>iOS Share Sheet Shortcut:</strong> Tap <strong>Copy iOS Shortcut Helper</strong> below to create a 1-tap <em>"Scan in WaxDig"</em> option directly inside your iPhone Screenshot Share menu.</li>
+            <li><strong>iOS Share Sheet Shortcut:</strong> Tap <strong>Copy iOS Share Setup</strong> below to create a 1-tap <em>"Scan in WaxDig"</em> option directly inside your iPhone Screenshot Share menu.</li>
           </ul>
         </div>
       </div>
@@ -141,13 +157,13 @@
     </div>
   </div>
 
-  <!-- API KEYS DRAWER / MODAL -->
+  <!-- API KEYS MODAL (GEMINI VISION + DISCOGS) -->
   <div id="api-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-md rounded-2xl bg-zinc-900 border border-zinc-800 p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
         <h2 class="text-base font-bold text-white flex items-center gap-2">
           <i class="fa-solid fa-key text-amber-400"></i>
-          <span>Vision & Database Keys</span>
+          <span>Vision &amp; Database Keys</span>
         </h2>
         <button type="button" onclick="toggleApiModal()" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800">
           <i class="fa-solid fa-xmark"></i>
@@ -155,48 +171,53 @@
       </div>
 
       <p class="text-xs text-zinc-400 leading-relaxed">
-        Keys are saved in both local storage and a 1-year browser cookie. Use <strong>Copy Permanent Link</strong> below before adding to your Home Screen so your keys stay connected automatically.
+        Keys are saved in both local storage and a 1-year browser cookie. Use <strong>Copy Permanent Link</strong> below if you ever switch browsers or Home Screen icons so your keys never disconnect.
       </p>
 
       <div class="space-y-3">
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="input-gemini-key" class="text-xs font-semibold text-zinc-200">Google Gemini Vision API Key</label>
-            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-400 hover:underline">Get free key &rarr;</a>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="input-gemini-key" class="font-semibold text-zinc-200 flex items-center gap-1.5">
+              <span id="status-gemini-dot" class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+              <span>Google Gemini Vision API Key</span>
+            </label>
+            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:text-amber-300 font-medium">Get free key &rarr;</a>
           </div>
           <input
             id="input-gemini-key"
             type="text"
-            autocomplete="off"
-            spellcheck="false"
             placeholder="AIzaSy..."
-            class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
+            class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
           />
         </div>
 
-        <div>
-          <div class="flex items-center justify-between mb-1">
-            <label for="input-discogs-token" class="text-xs font-semibold text-zinc-200">Discogs Personal Access Token</label>
-            <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener noreferrer" class="text-[11px] text-amber-400 hover:underline">Get free token &rarr;</a>
+        <div class="space-y-1.5">
+          <div class="flex items-center justify-between text-xs">
+            <label for="input-discogs-token" class="font-semibold text-zinc-200 flex items-center gap-1.5">
+              <span id="status-discogs-dot" class="w-1.5 h-1.5 rounded-full bg-red-400"></span>
+              <span>Discogs Personal Access Token</span>
+            </label>
+            <a href="https://www.discogs.com/settings/developers" target="_blank" rel="noopener noreferrer" class="text-amber-400 hover:text-amber-300 font-medium">Get free token &rarr;</a>
           </div>
           <input
             id="input-discogs-token"
             type="text"
-            autocomplete="off"
-            spellcheck="false"
             placeholder="Paste Discogs token..."
-            class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-white focus:outline-none focus:border-amber-500"
+            class="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
           />
         </div>
       </div>
 
-      <div class="pt-1 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
-        <button type="button" onclick="copyPermanentKeyLink()" class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-sky-400 flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-zinc-800">
+        <button
+          type="button"
+          onclick="copyPermanentKeyLink()"
+          class="px-3 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-semibold text-sky-400 flex items-center gap-1.5"
+        >
           <i class="fa-solid fa-link"></i>
           <span>Copy Permanent Link</span>
         </button>
-
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-2 ml-auto">
           <button type="button" onclick="toggleApiModal()" class="px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-semibold text-zinc-300">Cancel</button>
           <button type="button" onclick="saveApiKeys()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 text-xs font-bold">Save Keys</button>
         </div>
@@ -204,18 +225,15 @@
     </div>
   </div>
 
-  <!-- MAIN WORKSPACE -->
-  <main class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+  <!-- MAIN APP CONTAINER -->
+  <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
 
-    <!-- STEP 1: SNAP, PASTE SCREENSHOT, OR CHOOSE RECORD -->
-    <section
-      id="drop-zone-card"
-      class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg transition"
-    >
+    <!-- STEP 1: LIVE IN-APP CAMERA LENS & TAP-SQUARE-TO-SNAP -->
+    <section id="drop-zone-card" class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg transition-colors">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 font-mono text-[11px] font-bold">STEP 1</span>
-          <h2 class="text-sm font-bold text-white">Snap, Paste Screenshot, or Upload</h2>
+          <h2 class="text-sm font-bold text-white">Point &amp; Tap Square to Scan</h2>
         </div>
 
         <!-- Framing Mode Selector -->
@@ -226,36 +244,106 @@
         </div>
       </div>
 
-      <!-- Hidden File Inputs for Direct Camera & Photo Library -->
-      <input id="input-camera" type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)" />
+      <!-- Hidden File Input for Photo Library Only -->
       <input id="input-library" type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
 
-      <!-- 3-Button Capture & Instant Screenshot Paste Bar -->
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-        <button
-          type="button"
-          onclick="document.getElementById('input-camera').click()"
-          class="w-full py-3.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-zinc-950 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition"
-        >
-          <i class="fa-solid fa-camera text-base"></i>
-          <span>Take Photo</span>
-        </button>
+      <!-- LIVE IN-APP CAMERA LENS (INLINE VIEWFINDER — NEVER LEAVES APP) -->
+      <div
+        id="live-camera-box"
+        onclick="handleViewfinderTap(event)"
+        class="relative w-full aspect-square sm:aspect-[16/10] max-h-[400px] rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 shadow-inner select-none cursor-pointer"
+      >
+        <!-- Inline Muted Live Rear Camera Feed -->
+        <video
+          id="live-video"
+          autoplay
+          playsinline
+          webkit-playsinline="true"
+          muted
+          disablepictureinpicture
+          class="w-full h-full object-cover pointer-events-none block bg-zinc-950"
+        ></video>
 
+        <!-- Shutter Flash Feedback -->
+        <div id="shutter-flash" class="pointer-events-none absolute inset-0 bg-white opacity-0 z-30"></div>
+
+        <!-- Top Live Lens HUD -->
+        <div class="absolute top-2.5 inset-x-2.5 z-20 flex items-center justify-between gap-2 pointer-events-none">
+          <div id="live-lens-badge" class="px-2.5 py-1 rounded-full bg-black/65 border border-zinc-700/80 text-[10px] font-mono font-bold text-zinc-300 flex items-center gap-1.5">
+            <i id="live-lens-icon" class="fa-solid fa-crosshairs text-amber-400"></i>
+            <span id="live-lens-label">OPENING LENS...</span>
+          </div>
+
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button
+              type="button"
+              id="btn-torch"
+              onclick="toggleCameraTorch(event)"
+              title="Toggle Flashlight"
+              class="hidden px-2.5 py-1.5 rounded-full bg-black/65 hover:bg-black/85 border border-zinc-700/80 text-zinc-200 text-xs transition"
+            >
+              <i class="fa-solid fa-bolt"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Always-Visible Square Focus Frame (No 9999px shadow so iOS never blacks out the video) -->
+        <div id="live-reticle-layer" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
+          <div
+            id="focus-snap-square"
+            class="relative w-[68%] max-w-[245px] aspect-square rounded-2xl border-2 border-amber-400/50 bg-transparent transition-transform"
+          >
+            <!-- 4 Crisp Focus Corner Brackets -->
+            <span data-bracket class="absolute -top-0.5 -left-0.5 w-7 h-7 border-t-[3px] border-l-[3px] border-amber-400 rounded-tl-xl transition-colors"></span>
+            <span data-bracket class="absolute -top-0.5 -right-0.5 w-7 h-7 border-t-[3px] border-r-[3px] border-amber-400 rounded-tr-xl transition-colors"></span>
+            <span data-bracket class="absolute -bottom-0.5 -left-0.5 w-7 h-7 border-b-[3px] border-l-[3px] border-amber-400 rounded-bl-xl transition-colors"></span>
+            <span data-bracket class="absolute -bottom-0.5 -right-0.5 w-7 h-7 border-b-[3px] border-r-[3px] border-amber-400 rounded-br-xl transition-colors"></span>
+
+            <!-- Optional Inner Mode Guide (Center Label Circle / Barcode Band) -->
+            <span id="reticle-inner-guide" class="absolute inset-4 rounded-full border border-dashed border-amber-400/60 transition-all"></span>
+
+            <!-- Subtle Center Crosshair -->
+            <span class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-amber-400/80 ring-4 ring-amber-400/20"></span>
+
+            <!-- Tap-to-Snap Pill Inside Bottom of Square -->
+            <span id="snap-pill-label" class="absolute bottom-2.5 left-1/2 -translate-x-1/2 whitespace-nowrap px-2.5 py-0.5 rounded-full bg-black/75 border border-amber-400/40 text-[10px] font-mono font-bold text-amber-300 shadow">
+              TAP SQUARE TO SNAP
+            </span>
+          </div>
+        </div>
+
+        <!-- Permission Error Banner (Hidden unless camera permission is actually blocked) -->
+        <div id="camera-error-banner" class="hidden absolute inset-x-3 bottom-3 z-20 rounded-xl bg-zinc-950/95 border border-amber-500/40 p-3 text-center space-y-2">
+          <p id="camera-error-msg" class="text-[11px] text-zinc-300 leading-relaxed">
+            Camera access is needed for the live lens. Tap Allow in Safari, or enable Camera in Website Settings.
+          </p>
+          <button
+            type="button"
+            onclick="event.stopPropagation(); startLiveCamera(true)"
+            class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs"
+          >
+            Allow Camera
+          </button>
+        </div>
+      </div>
+
+      <!-- Secondary Quick Inputs: Paste Screenshot & Photo Library -->
+      <div class="grid grid-cols-2 gap-2.5">
         <button
           type="button"
           onclick="pasteScreenshotFromClipboard()"
-          class="w-full py-3.5 px-3.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 active:scale-[0.99] border border-sky-500/50 text-sky-300 font-extrabold text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition"
+          class="w-full py-2.5 px-3.5 rounded-xl bg-sky-500/15 hover:bg-sky-500/25 active:scale-[0.99] border border-sky-500/40 text-sky-300 font-bold text-xs flex items-center justify-center gap-2 transition"
         >
-          <i class="fa-solid fa-paste text-base text-sky-400"></i>
+          <i class="fa-solid fa-paste text-sm text-sky-400"></i>
           <span>Paste Screenshot</span>
         </button>
 
         <button
           type="button"
           onclick="document.getElementById('input-library').click()"
-          class="w-full py-3.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] border border-zinc-700 text-zinc-100 font-bold text-xs sm:text-sm flex items-center justify-center gap-2 transition"
+          class="w-full py-2.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] border border-zinc-700 text-zinc-100 font-bold text-xs flex items-center justify-center gap-2 transition"
         >
-          <i class="fa-regular fa-images text-base text-amber-400"></i>
+          <i class="fa-regular fa-images text-sm text-amber-400"></i>
           <span>Photo Library</span>
         </button>
       </div>
@@ -284,6 +372,10 @@
               <i class="fa-solid fa-rotate-right text-amber-400"></i>
               <span>Re-Scan Photo</span>
             </button>
+            <button type="button" id="btn-nano-enhance" onclick="enhanceRecordPhotoWithNanoBanana()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-[11px] font-bold text-amber-300 flex items-center gap-1.5 transition">
+              <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
+              <span>De-Glare &amp; Restore</span>
+            </button>
             <button type="button" onclick="runVisualArtworkRecognition()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-semibold text-sky-300 flex items-center gap-1.5">
               <i class="fa-solid fa-eye text-sky-400"></i>
               <span>Identify Cover Art (AI)</span>
@@ -302,7 +394,7 @@
       <div class="flex items-center justify-between gap-2">
         <div class="flex items-center gap-2">
           <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 font-mono text-[11px] font-bold">STEP 2</span>
-          <h2 class="text-sm font-bold text-white">Detected Clues & Search Query</h2>
+          <h2 class="text-sm font-bold text-white">Detected Clues &amp; Search Query</h2>
         </div>
         <button type="button" onclick="clearQuery()" class="text-xs text-zinc-400 hover:text-white transition">Clear</button>
       </div>
@@ -353,10 +445,54 @@
 
     <!-- STEP 3: INSTANT UNDERGROUND HOUSE AUDIO PREVIEWS (EVERYWHERE ON THE WEB) -->
     <section id="audio-hub" class="hidden space-y-5">
+      <!-- Instant In-App Audio Previews (No YouTube Needed: Apple Music & Deezer Streams) -->
+      <div class="rounded-2xl bg-zinc-900/90 border border-emerald-500/30 p-4 sm:p-5 space-y-3.5 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0">
+              <i class="fa-solid fa-play text-xs"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white leading-tight">Instant Audio Previews (Play Here)</h3>
+              <p class="text-[11px] font-mono text-zinc-400">Direct 30-sec streams from Apple Music &amp; Deezer &bull; No YouTube needed</p>
+            </div>
+          </div>
+          <span id="inapp-audio-count" class="text-[11px] font-mono text-emerald-400">Searching...</span>
+        </div>
+
+        <div id="inapp-audio-results" class="space-y-2.5"></div>
+      </div>
+
+      <!-- AI Live Web Preview Link Hunter (Google Search Grounded — Finds Previews Anywhere) -->
+      <div class="rounded-2xl bg-zinc-900/90 border border-sky-500/30 p-4 sm:p-5 space-y-3.5 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/40 flex items-center justify-center text-sky-400 shrink-0">
+              <i class="fa-solid fa-globe text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white leading-tight">Web-Wide Preview Links (Found Anywhere)</h3>
+              <p class="text-[11px] font-mono text-zinc-400">Live web hunt across SoundCloud, Bandcamp, Last.fm, Traxsource, Juno &amp; more</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onclick="huntWebPreviewLinks()"
+            id="btn-hunt-web-previews"
+            class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-bold text-sky-300 flex items-center gap-1.5 transition"
+          >
+            <i class="fa-solid fa-magnifying-glass-waveform"></i>
+            <span>Refresh Hunt</span>
+          </button>
+        </div>
+
+        <div id="web-preview-results" class="space-y-2"></div>
+      </div>
+
       <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Instant Store & Channel Audio</span>
+            <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Instant Store &amp; Channel Audio</span>
             <h3 id="hub-query-title" class="text-base font-extrabold text-white mt-0.5">""</h3>
           </div>
           <span class="text-[11px] font-mono text-zinc-400">Opens directly in new tab</span>
@@ -364,6 +500,96 @@
 
         <!-- Direct External Audio Preview Links -->
         <div id="store-links-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+      </div>
+
+      <!-- Nano Banana Vinyl Studio (Gemini 3.1 Flash Image) -->
+      <div class="rounded-2xl bg-zinc-900/90 border border-amber-500/30 p-4 sm:p-5 space-y-4 shadow-lg">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <div class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
+              <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+            </div>
+            <div>
+              <h3 class="text-sm font-bold text-white leading-tight">Nano Banana Vinyl Studio</h3>
+              <p class="text-[11px] font-mono text-zinc-400">Powered by gemini-3.1-flash-image</p>
+            </div>
+          </div>
+
+          <!-- Aspect Ratio Selector -->
+          <div class="inline-flex rounded-xl bg-zinc-950 p-1 border border-zinc-800 text-[11px] font-semibold">
+            <button type="button" onclick="setNanoAspectRatio('1:1')" id="ratio-1-1" class="px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition">1:1</button>
+            <button type="button" onclick="setNanoAspectRatio('4:5')" id="ratio-4-5" class="px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition">4:5</button>
+            <button type="button" onclick="setNanoAspectRatio('9:16')" id="ratio-9-16" class="px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition">9:16</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onclick="generateVinylStudioImage('card')"
+            class="w-full py-2.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow transition"
+          >
+            <i class="fa-solid fa-id-card"></i>
+            <span>Generate Vinyl Collector Card</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="generateVinylStudioImage('sleeve')"
+            class="w-full py-2.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] border border-zinc-700 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 transition"
+          >
+            <i class="fa-solid fa-palette"></i>
+            <span>Design White-Label Sleeve Art</span>
+          </button>
+        </div>
+
+        <!-- Loading State -->
+        <div id="nano-loading" class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-6 flex flex-col items-center justify-center gap-3 text-center">
+          <div class="w-10 h-10 rounded-full border-2 border-amber-500/30 border-t-amber-400 animate-spin"></div>
+          <div>
+            <div id="nano-loading-title" class="text-xs font-bold text-amber-400">Generating with Nano Banana...</div>
+            <div class="text-[11px] text-zinc-500 mt-0.5">Rendering artwork &amp; crisp vinyl typography</div>
+          </div>
+        </div>
+
+        <!-- Generated Image Result & Multi-Turn Refinement Bar -->
+        <div id="nano-result-box" class="hidden space-y-3">
+          <div class="relative rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center">
+            <img id="nano-result-img" src="" alt="Generated Vinyl Artwork" class="w-full max-h-[460px] object-contain" />
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
+              <i class="fa-solid fa-circle-check"></i>
+              <span>Ready to save or refine below</span>
+            </span>
+            <button
+              type="button"
+              onclick="downloadGeneratedNanoImage()"
+              class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 transition"
+            >
+              <i class="fa-solid fa-download text-amber-400"></i>
+              <span>Save Image</span>
+            </button>
+          </div>
+
+          <!-- Multi-Turn Conversational Edit Input -->
+          <form onsubmit="refineNanoBananaImage(event)" class="flex gap-2 pt-1 border-t border-zinc-800/80">
+            <input
+              id="nano-refine-input"
+              type="text"
+              placeholder="Refine image (e.g., 'Make it 90s Chicago house flyer style' or 'Add 124 BPM')..."
+              class="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
+            />
+            <button
+              type="submit"
+              class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center gap-1.5 shrink-0 transition"
+            >
+              <i class="fa-solid fa-sparkles"></i>
+              <span>Edit</span>
+            </button>
+          </form>
+        </div>
       </div>
 
       <!-- Discogs Database Matches & Embedded Audio Player -->
@@ -389,6 +615,7 @@
     const STORAGE_GEMINI_KEY = 'waxdig_gemini_key_v1';
     const STORAGE_SAVED_KEY = 'waxdig_saved_searches_v1';
     const GEMINI_MODEL = 'gemini-3-flash-preview';
+    const GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image';
     const apiKey = ""; // Runtime-injected key when testing in Canvas Preview
 
     let frameMode = 'label'; // 'label' | 'cover' | 'barcode'
@@ -396,118 +623,18 @@
     let lastUploadedBase64 = '';
     let lastUploadedMime = 'image/jpeg';
     let deferredInstallPrompt = null;
-
-    function getActiveGeminiKey() {
-      return getPersistentValue(STORAGE_GEMINI_KEY) || (typeof apiKey === 'string' ? apiKey.trim() : '');
-    }
-
-    // -------------------------------------------------------------------------
-    // DYNAMIC PWA ICON & MANIFEST GENERATION (MAKES IT AN INSTALLABLE PHONE APP)
-    // -------------------------------------------------------------------------
-    function setupPwaAppIconAndManifest() {
-      try {
-        const c = document.createElement('canvas');
-        c.width = 512;
-        c.height = 512;
-        const ctx = c.getContext('2d');
-
-        // Background
-        ctx.fillStyle = '#09090b';
-        ctx.fillRect(0, 0, 512, 512);
-
-        // Vinyl disc
-        ctx.beginPath();
-        ctx.arc(256, 256, 210, 0, Math.PI * 2);
-        ctx.fillStyle = '#18181b';
-        ctx.fill();
-        ctx.lineWidth = 6;
-        ctx.strokeStyle = '#3f3f46';
-        ctx.stroke();
-
-        // Grooves
-        [175, 145, 115].forEach(r => {
-          ctx.beginPath();
-          ctx.arc(256, 256, r, 0, Math.PI * 2);
-          ctx.lineWidth = 2;
-          ctx.strokeStyle = '#27272a';
-          ctx.stroke();
-        });
-
-        // Amber center label
-        ctx.beginPath();
-        ctx.arc(256, 256, 82, 0, Math.PI * 2);
-        ctx.fillStyle = '#f59e0b';
-        ctx.fill();
-
-        // Spindle hole
-        ctx.beginPath();
-        ctx.arc(256, 256, 18, 0, Math.PI * 2);
-        ctx.fillStyle = '#09090b';
-        ctx.fill();
-
-        const iconDataUrl = c.toDataURL('image/png');
-        const appleIcon = document.getElementById('apple-touch-icon');
-        if (appleIcon) appleIcon.href = iconDataUrl;
-
-        const manifestObj = {
-          name: 'WaxDig — Vinyl Audio Scout',
-          short_name: 'WaxDig',
-          description: 'Underground House Vinyl Label, Cover & Screenshot Scanner',
-          start_url: window.location.href.split('#')[0],
-          display: 'standalone',
-          background_color: '#09090b',
-          theme_color: '#09090b',
-          icons: [
-            {
-              src: iconDataUrl,
-              sizes: '512x512',
-              type: 'image/png',
-              purpose: 'any maskable'
-            }
-          ]
-        };
-
-        const blob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
-        const manifestUrl = URL.createObjectURL(blob);
-        const manifestLink = document.getElementById('pwa-manifest');
-        if (manifestLink) manifestLink.href = manifestUrl;
-      } catch (e) {}
-    }
-
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredInstallPrompt = e;
-      const btn = document.getElementById('btn-native-pwa-install');
-      if (btn) btn.classList.remove('hidden');
-    });
-
-    async function triggerNativeInstallPrompt() {
-      if (!deferredInstallPrompt) return;
-      deferredInstallPrompt.prompt();
-      await deferredInstallPrompt.userChoice;
-      deferredInstallPrompt = null;
-      toggleInstallModal();
-    }
-
-    function toggleInstallModal() {
-      const modal = document.getElementById('install-modal');
-      if (modal) modal.classList.toggle('hidden');
-    }
-
-    function copyShortcutInstructions() {
-      const appUrl = window.location.href;
-      const text = `iOS Shortcut "Scan in WaxDig":\n1. Open Apple Shortcuts app -> Tap +\n2. Tap "i" (Details) -> Enable "Show in Share Sheet" (Accept: Images)\n3. Add Action: "Copy to Clipboard" (Input: Shortcut Input)\n4. Add Action: "Open URLs" -> ${appUrl}\nNow whenever you take a screenshot, tap Share -> Scan in WaxDig -> Paste Screenshot!`;
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(text)
-          .then(() => showToast('iOS Shortcut steps + your app link copied!'))
-          .catch(() => prompt('Copy iOS Shortcut setup:', text));
-      } else {
-        prompt('Copy iOS Shortcut setup:', text);
-      }
-    }
+    let nanoBananaAspectRatio = '1:1';
+    let nanoBananaHistory = [];
+    let lastGeneratedImageUrl = '';
+    let liveStream = null;
+    let liveTrack = null;
+    let liveCameraStarting = false;
+    let torchEnabled = false;
+    let isSnapping = false;
+    let toastTimer = null;
 
     // -------------------------------------------------------------------------
-    // SAFE HTML / ATTRIBUTE ESCAPING & TOAST
+    // CORE UTILITIES, PERSISTENT STORAGE, MODALS & PWA SETUP
     // -------------------------------------------------------------------------
     function escHtml(str) {
       return String(str ?? '')
@@ -522,35 +649,30 @@
       return String(str ?? '')
         .replace(/\\/g, '\\\\')
         .replace(/'/g, "\\'")
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/\n/g, ' ');
     }
 
-    let toastTimer = null;
-    function showToast(msg) {
+    function showToast(message, duration = 3000) {
       const el = document.getElementById('toast');
       if (!el) return;
-      el.textContent = msg;
+      el.textContent = message;
       el.classList.remove('hidden');
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => el.classList.add('hidden'), 3400);
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, duration);
     }
 
-    // -------------------------------------------------------------------------
-    // PERSISTENT KEY STORAGE (LOCALSTORAGE + 365-DAY COOKIE + URL HASH BACKUP)
-    // -------------------------------------------------------------------------
-    function setPersistentValue(key, val) {
+    function setPersistentValue(key, value) {
+      const clean = (value || '').trim();
       try {
-        if (val) localStorage.setItem(key, val);
+        if (clean) localStorage.setItem(key, clean);
         else localStorage.removeItem(key);
       } catch (e) {}
-
       try {
-        if (val) {
-          const maxAge = 60 * 60 * 24 * 365;
-          document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(val)}; path=/; max-age=${maxAge}; SameSite=Lax`;
-        } else {
-          document.cookie = `${encodeURIComponent(key)}=; path=/; max-age=0; SameSite=Lax`;
-        }
+        const maxAge = clean ? 60 * 60 * 24 * 365 : 0;
+        document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(clean)}; max-age=${maxAge}; path=/; SameSite=Lax`;
       } catch (e) {}
     }
 
@@ -559,187 +681,481 @@
         const ls = localStorage.getItem(key);
         if (ls && ls.trim()) return ls.trim();
       } catch (e) {}
-
       try {
         const prefix = encodeURIComponent(key) + '=';
-        const found = document.cookie.split('; ').find(row => row.startsWith(prefix));
-        if (found) {
-          const val = decodeURIComponent(found.slice(prefix.length)).trim();
-          if (val) {
-            try { localStorage.setItem(key, val); } catch (e) {}
-            return val;
+        const parts = document.cookie.split(';');
+        for (const p of parts) {
+          const trimmed = p.trim();
+          if (trimmed.startsWith(prefix)) {
+            const val = decodeURIComponent(trimmed.slice(prefix.length)).trim();
+            if (val) return val;
           }
         }
       } catch (e) {}
-
       return '';
     }
 
     function restoreKeysFromUrlHash() {
       try {
-        const hash = window.location.hash.replace(/^#/, '');
+        const hash = (window.location.hash || '').replace(/^#/, '');
         if (!hash) return;
         const params = new URLSearchParams(hash);
-        const dToken = (params.get('discogs') || '').trim();
-        const gKey = (params.get('gemini') || '').trim();
-        let restored = false;
-
-        if (dToken) {
-          setPersistentValue(STORAGE_TOKEN_KEY, dToken);
-          restored = true;
-        }
-        if (gKey) {
-          setPersistentValue(STORAGE_GEMINI_KEY, gKey);
-          restored = true;
-        }
-        if (restored) {
-          refreshTokenIndicator();
-          showToast('API keys restored from link!');
-        }
+        const gKey = params.get('gemini');
+        const dKey = params.get('discogs');
+        if (gKey) setPersistentValue(STORAGE_GEMINI_KEY, gKey);
+        if (dKey) setPersistentValue(STORAGE_TOKEN_KEY, dKey);
       } catch (e) {}
     }
 
-    function copyPermanentKeyLink() {
-      const gKey = document.getElementById('input-gemini-key').value.trim() || getPersistentValue(STORAGE_GEMINI_KEY);
-      const dToken = document.getElementById('input-discogs-token').value.trim() || getPersistentValue(STORAGE_TOKEN_KEY);
+    function refreshTokenIndicator() {
+      const hasGemini = Boolean(getPersistentValue(STORAGE_GEMINI_KEY));
+      const hasDiscogs = Boolean(getPersistentValue(STORAGE_TOKEN_KEY));
+      const dot = document.getElementById('api-dot');
+      const gDot = document.getElementById('status-gemini-dot');
+      const dDot = document.getElementById('status-discogs-dot');
 
-      if (!gKey && !dToken) {
-        showToast('Paste at least one key first.');
-        return;
+      if (dot) {
+        dot.className = hasGemini && hasDiscogs
+          ? 'w-2 h-2 rounded-full bg-emerald-400'
+          : (hasGemini || hasDiscogs ? 'w-2 h-2 rounded-full bg-amber-400' : 'w-2 h-2 rounded-full bg-zinc-500');
       }
-
-      const params = new URLSearchParams();
-      if (dToken) params.set('discogs', dToken);
-      if (gKey) params.set('gemini', gKey);
-
-      const baseUrl = window.location.href.split('#')[0];
-      const permanentUrl = `${baseUrl}#${params.toString()}`;
-
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(permanentUrl)
-          .then(() => showToast('Permanent link copied! Bookmark it or Add to Home Screen.'))
-          .catch(() => prompt('Copy and bookmark this permanent link:', permanentUrl));
-      } else {
-        prompt('Copy and bookmark this permanent link:', permanentUrl);
+      if (gDot) {
+        gDot.className = hasGemini ? 'w-1.5 h-1.5 rounded-full bg-emerald-400' : 'w-1.5 h-1.5 rounded-full bg-red-400';
+      }
+      if (dDot) {
+        dDot.className = hasDiscogs ? 'w-1.5 h-1.5 rounded-full bg-emerald-400' : 'w-1.5 h-1.5 rounded-full bg-red-400';
       }
     }
 
     function toggleApiModal() {
       const modal = document.getElementById('api-modal');
-      const isHidden = modal.classList.contains('hidden');
-      if (isHidden) {
-        document.getElementById('input-gemini-key').value = getPersistentValue(STORAGE_GEMINI_KEY);
-        document.getElementById('input-discogs-token').value = getPersistentValue(STORAGE_TOKEN_KEY);
-        modal.classList.remove('hidden');
-      } else {
-        modal.classList.add('hidden');
+      if (!modal) return;
+      const isOpening = modal.classList.contains('hidden');
+      if (isOpening) {
+        const gInput = document.getElementById('input-gemini-key');
+        const dInput = document.getElementById('input-discogs-token');
+        if (gInput) gInput.value = getPersistentValue(STORAGE_GEMINI_KEY);
+        if (dInput) dInput.value = getPersistentValue(STORAGE_TOKEN_KEY);
+        refreshTokenIndicator();
       }
+      modal.classList.toggle('hidden');
     }
 
     function saveApiKeys() {
-      const gKey = document.getElementById('input-gemini-key').value.trim();
-      const dToken = document.getElementById('input-discogs-token').value.trim();
-
-      setPersistentValue(STORAGE_GEMINI_KEY, gKey);
-      setPersistentValue(STORAGE_TOKEN_KEY, dToken);
-
+      const gVal = (document.getElementById('input-gemini-key')?.value || '').trim();
+      const dVal = (document.getElementById('input-discogs-token')?.value || '').trim();
+      setPersistentValue(STORAGE_GEMINI_KEY, gVal);
+      setPersistentValue(STORAGE_TOKEN_KEY, dVal);
       refreshTokenIndicator();
       toggleApiModal();
-      showToast('API keys saved permanently.');
+      showToast('API keys saved!');
     }
 
-    function refreshTokenIndicator() {
-      const gKey = getActiveGeminiKey();
-      const dToken = getPersistentValue(STORAGE_TOKEN_KEY);
-      const dot = document.getElementById('api-dot');
-      if (!dot) return;
-      if (gKey && dToken) {
-        dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      } else if (gKey || dToken) {
-        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-      } else {
-        dot.className = 'w-2 h-2 rounded-full bg-zinc-500';
-      }
+    function copyTextFallback(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+      } catch (e) {}
+      document.body.removeChild(ta);
     }
 
-    // -------------------------------------------------------------------------
-    // FRAMING MODE (CENTER LABEL / COVER ART / BARCODE)
-    // -------------------------------------------------------------------------
+    function copyPermanentKeyLink() {
+      const gVal = (document.getElementById('input-gemini-key')?.value || getPersistentValue(STORAGE_GEMINI_KEY)).trim();
+      const dVal = (document.getElementById('input-discogs-token')?.value || getPersistentValue(STORAGE_TOKEN_KEY)).trim();
+      const base = window.location.href.split('#')[0];
+      const params = new URLSearchParams();
+      if (gVal) params.set('gemini', gVal);
+      if (dVal) params.set('discogs', dVal);
+      const magicUrl = params.toString() ? `${base}#${params.toString()}` : base;
+      copyTextFallback(magicUrl);
+      showToast('Permanent link copied! Bookmark it in Safari.');
+    }
+
+    function toggleInstallModal() {
+      const modal = document.getElementById('install-modal');
+      if (modal) modal.classList.toggle('hidden');
+    }
+
+    async function triggerNativeInstallPrompt() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btn-native-pwa-install');
+      if (btn) btn.classList.add('hidden');
+    }
+
+    function copyShortcutInstructions() {
+      const base = window.location.href.split('#')[0];
+      const steps = `iOS Shortcut Setup for WaxDig:\n1. Open Apple Shortcuts app -> Tap +\n2. Tap Info (i) -> Turn ON "Show in Share Sheet" (Images only)\n3. Add Action: "Copy to Clipboard" (Shortcut Input)\n4. Add Action: "Open URLs" -> ${base}\n5. Name it "Scan in WaxDig" -> Now share any screenshot straight to WaxDig and tap Paste Screenshot!`;
+      copyTextFallback(steps);
+      showToast('iOS Share Shortcut instructions copied!');
+    }
+
+    function setupPwaAppIconAndManifest() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#09090b"/><circle cx="256" cy="256" r="188" fill="#18181b" stroke="#f59e0b" stroke-width="18"/><circle cx="256" cy="256" r="126" fill="none" stroke="#3f3f46" stroke-width="6"/><circle cx="256" cy="256" r="68" fill="#f59e0b"/><circle cx="256" cy="256" r="18" fill="#09090b"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+        const touchIcon = document.getElementById('apple-touch-icon');
+        if (touchIcon) touchIcon.href = iconUrl;
+
+        const manifest = {
+          name: 'WaxDig — Vinyl Audio Scout',
+          short_name: 'WaxDig',
+          start_url: window.location.href.split('#')[0],
+          display: 'standalone',
+          background_color: '#09090b',
+          theme_color: '#09090b',
+          icons: [{ src: iconUrl, sizes: '512x512', type: 'image/svg+xml' }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestLink = document.getElementById('pwa-manifest');
+        if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredInstallPrompt = e;
+          const btn = document.getElementById('btn-native-pwa-install');
+          if (btn) btn.classList.remove('hidden');
+        });
+      } catch (e) {}
+    }
+
     function setFrameMode(mode) {
       frameMode = mode;
       ['label', 'cover', 'barcode'].forEach(m => {
         const btn = document.getElementById(`mode-${m}`);
         if (!btn) return;
-        if (m === mode) {
-          btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition';
-        } else {
-          btn.className = 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition';
-        }
+        btn.className = m === mode
+          ? 'px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition'
+          : 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition';
       });
 
-      const guide = document.getElementById('preview-frame-guide');
-      if (guide) {
+      const innerGuide = document.getElementById('reticle-inner-guide');
+      const previewGuide = document.getElementById('preview-frame-guide');
+      if (innerGuide) {
         if (mode === 'label') {
-          guide.className = 'pointer-events-none absolute inset-1.5 rounded-full border-2 border-dashed border-amber-400/70';
-        } else if (mode === 'cover') {
-          guide.className = 'pointer-events-none absolute inset-1.5 rounded-lg border-2 border-dashed border-sky-400/70';
+          innerGuide.className = 'absolute inset-4 rounded-full border border-dashed border-amber-400/60 transition-all';
+        } else if (mode === 'barcode') {
+          innerGuide.className = 'absolute inset-x-3 top-1/3 bottom-1/3 rounded-lg border border-dashed border-sky-400/75 transition-all';
         } else {
-          guide.className = 'pointer-events-none absolute inset-x-1.5 top-1/3 bottom-1/3 rounded border-2 border-dashed border-emerald-400/80';
+          innerGuide.className = 'absolute inset-2 rounded-xl border border-dashed border-amber-400/45 transition-all';
         }
+      }
+      if (previewGuide) {
+        previewGuide.className = mode === 'label'
+          ? 'pointer-events-none absolute inset-1.5 rounded-full border-2 border-dashed border-amber-400/70'
+          : 'pointer-events-none absolute inset-1.5 rounded-lg border-2 border-dashed border-amber-400/70';
+      }
+    }
+
+    function getActiveGeminiKey() {
+      return getPersistentValue(STORAGE_GEMINI_KEY) || (typeof apiKey === 'string' ? apiKey.trim() : '');
+    }
+
+    async function fetchWithBackoff(url, options, maxRetries = 3) {
+      let delay = 1000;
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        const response = await fetch(url, options);
+        if (response.status !== 429 && response.status !== 503) {
+          return response;
+        }
+        if (attempt === maxRetries) {
+          return response;
+        }
+        await new Promise(resolve => setTimeout(resolve, delay));
+        delay *= 2;
       }
     }
 
     // -------------------------------------------------------------------------
-    // IMAGE RESIZE, FILE UPLOAD, CLIPBOARD SCREENSHOT PASTE & DRAG-DROP
+    // LIVE IN-APP CAMERA VIEWFINDER & TAP-SQUARE-TO-SNAP
     // -------------------------------------------------------------------------
-    function resizeImageToJpeg(fileOrBlob, maxDim = 1280) {
-      return new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onerror = () => reject(new Error('Could not read image data.'));
-        reader.onload = () => {
-          const img = new Image();
-          img.onerror = () => reject(new Error('Invalid image format.'));
-          img.onload = () => {
-            let { width, height } = img;
-            if (width > maxDim || height > maxDim) {
-              if (width > height) {
-                height = Math.round((height * maxDim) / width);
-                width = maxDim;
-              } else {
-                width = Math.round((width * maxDim) / height);
-                height = maxDim;
-              }
-            }
-            const canvas = document.createElement('canvas');
-            canvas.width = width;
-            canvas.height = height;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, width, height);
-            const dataUrl = canvas.toDataURL('image/jpeg', 0.88);
-            const base64 = dataUrl.split(',')[1];
-            resolve({ dataUrl, base64, mimeType: 'image/jpeg' });
+    async function startLiveCamera(isUserGesture = false) {
+      if (liveCameraStarting) return;
+
+      const video = document.getElementById('live-video');
+      const errorBanner = document.getElementById('camera-error-banner');
+      const errorMsg = document.getElementById('camera-error-msg');
+      const icon = document.getElementById('live-lens-icon');
+      const label = document.getElementById('live-lens-label');
+      const torchBtn = document.getElementById('btn-torch');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        if (errorBanner) errorBanner.classList.remove('hidden');
+        if (errorMsg) errorMsg.textContent = 'Live camera requires HTTPS (open WaxDig on your GitHub Pages link in Safari or Chrome).';
+        if (label) label.textContent = 'HTTPS REQUIRED';
+        if (icon) icon.className = 'fa-solid fa-triangle-exclamation text-red-400';
+        return;
+      }
+
+      liveCameraStarting = true;
+      if (errorBanner) errorBanner.classList.add('hidden');
+      if (label) label.textContent = 'OPENING LENS...';
+      if (icon) icon.className = 'fa-solid fa-circle-notch fa-spin text-amber-400';
+
+      try {
+        stopLiveCamera();
+
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+        } catch (envErr) {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+            audio: false
+          });
+        }
+
+        liveStream = stream;
+        liveTrack = stream.getVideoTracks()[0] || null;
+
+        // Strictly muted & inline so iOS renders the live lens right inside the box
+        video.playsInline = true;
+        video.muted = true;
+        video.autoplay = true;
+        video.controls = false;
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', 'true');
+        video.setAttribute('muted', '');
+        video.srcObject = stream;
+
+        await new Promise((resolve) => {
+          if (video.readyState >= 2 && video.videoWidth > 0) {
+            resolve();
+            return;
+          }
+          const done = () => {
+            video.removeEventListener('loadedmetadata', done);
+            video.removeEventListener('loadeddata', done);
+            resolve();
           };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(fileOrBlob);
-      });
+          video.addEventListener('loadedmetadata', done);
+          video.addEventListener('loadeddata', done);
+          setTimeout(done, 1800);
+        });
+
+        try {
+          await video.play();
+        } catch (playErr) {
+          if (playErr.name !== 'AbortError') {
+            console.warn('Video play notice:', playErr);
+          }
+        }
+
+        if (errorBanner) errorBanner.classList.add('hidden');
+        if (icon) icon.className = 'fa-solid fa-crosshairs text-emerald-400';
+        if (label) label.textContent = 'SCANNER READY';
+
+        // Enable continuous autofocus & torch button if hardware supports it
+        if (liveTrack && typeof liveTrack.getCapabilities === 'function') {
+          const caps = liveTrack.getCapabilities();
+          if (caps.torch && torchBtn) {
+            torchBtn.classList.remove('hidden');
+          }
+          if (caps.focusMode && caps.focusMode.includes('continuous') && typeof liveTrack.applyConstraints === 'function') {
+            liveTrack.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+          }
+        }
+      } catch (err) {
+        if (icon) icon.className = 'fa-solid fa-lock text-red-400';
+        if (label) label.textContent = 'CAMERA BLOCKED';
+        if (errorBanner) errorBanner.classList.remove('hidden');
+        if (errorMsg) {
+          errorMsg.textContent = err && err.name === 'NotAllowedError'
+            ? 'Camera permission was denied. In Safari, tap AA / Settings -> Website Settings -> Camera -> Allow, then reload.'
+            : 'Could not start rear camera. Tap Allow Camera to retry.';
+        }
+        if (isUserGesture) {
+          showToast('Allow camera access in your browser settings to use the Live Lens.');
+        }
+      } finally {
+        liveCameraStarting = false;
+      }
     }
 
-    async function processImageBlob(fileOrBlob) {
+    function stopLiveCamera() {
+      if (liveStream) {
+        liveStream.getTracks().forEach(t => t.stop());
+        liveStream = null;
+        liveTrack = null;
+      }
+      torchEnabled = false;
+      const video = document.getElementById('live-video');
+      if (video) video.srcObject = null;
+
+      const torchBtn = document.getElementById('btn-torch');
+      if (torchBtn) {
+        torchBtn.classList.add('hidden');
+        torchBtn.classList.remove('bg-amber-500', 'text-zinc-950');
+      }
+    }
+
+    async function handleViewfinderTap(event) {
+      if (event) event.stopPropagation();
+      const video = document.getElementById('live-video');
+
+      // If the lens isn't actively streaming yet, wake it up immediately
+      if (!liveStream || !video || !video.videoWidth || !video.videoHeight) {
+        await startLiveCamera(true);
+        return;
+      }
+
+      if (video.paused) {
+        try { await video.play(); } catch (e) {}
+      }
+
+      await snapFromLiveViewfinder(event);
+    }
+
+    async function toggleCameraTorch(event) {
+      if (event) event.stopPropagation();
+      if (!liveTrack || typeof liveTrack.applyConstraints !== 'function') return;
       try {
-        const resized = await resizeImageToJpeg(fileOrBlob, 1280);
-        lastUploadedDataUrl = resized.dataUrl;
-        lastUploadedBase64 = resized.base64;
-        lastUploadedMime = resized.mimeType;
+        torchEnabled = !torchEnabled;
+        await liveTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+        const btn = document.getElementById('btn-torch');
+        if (btn) {
+          btn.classList.toggle('bg-amber-500', torchEnabled);
+          btn.classList.toggle('text-zinc-950', torchEnabled);
+        }
+      } catch (e) {
+        torchEnabled = false;
+        showToast('Flashlight not supported on this lens.');
+      }
+    }
+
+    async function snapFromLiveViewfinder(event) {
+      if (event) event.stopPropagation();
+      if (isSnapping) return;
+
+      const video = document.getElementById('live-video');
+      const squareEl = document.getElementById('focus-snap-square');
+      const flashEl = document.getElementById('shutter-flash');
+      const pillLabel = document.getElementById('snap-pill-label');
+
+      if (!video || !liveStream || !video.videoWidth || !video.videoHeight) {
+        await startLiveCamera(true);
+        return;
+      }
+
+      isSnapping = true;
+      try {
+        if (squareEl) {
+          squareEl.classList.add('scale-95');
+          setTimeout(() => squareEl.classList.remove('scale-95'), 160);
+        }
+        if (pillLabel) pillLabel.textContent = 'ANALYZING...';
+
+        // Trigger crisp shutter flash animation
+        if (flashEl) {
+          flashEl.classList.remove('shutter-flash-active');
+          void flashEl.offsetWidth;
+          flashEl.classList.add('shutter-flash-active');
+        }
+
+        // Map the exact on-screen square focus reticle onto the raw camera frame
+        const vRect = video.getBoundingClientRect();
+        const sRect = squareEl.getBoundingClientRect();
+        const vidW = video.videoWidth;
+        const vidH = video.videoHeight;
+
+        const scale = Math.max(vRect.width / vidW, vRect.height / vidH);
+        const renderedW = vidW * scale;
+        const renderedH = vidH * scale;
+        const offsetX = (renderedW - vRect.width) / 2;
+        const offsetY = (renderedH - vRect.height) / 2;
+
+        const cropX = Math.max(0, Math.round(((sRect.left - vRect.left) + offsetX) / scale));
+        const cropY = Math.max(0, Math.round(((sRect.top - vRect.top) + offsetY) / scale));
+        const cropW = Math.min(vidW - cropX, Math.round(sRect.width / scale));
+        const cropH = Math.min(vidH - cropY, Math.round(sRect.height / scale));
+
+        const outSize = Math.min(1280, Math.max(cropW, cropH, 640));
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = outSize;
+        outCanvas.height = outSize;
+        const ctx = outCanvas.getContext('2d');
+        ctx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, outSize, outSize);
+
+        const dataUrl = outCanvas.toDataURL('image/jpeg', 0.9);
+        lastUploadedDataUrl = dataUrl;
+        lastUploadedBase64 = dataUrl.split(',')[1];
+        lastUploadedMime = 'image/jpeg';
 
         const previewBox = document.getElementById('preview-box');
         const previewImg = document.getElementById('preview-img');
-        previewImg.src = resized.dataUrl;
-        previewBox.classList.remove('hidden');
+        if (previewImg) previewImg.src = dataUrl;
+        if (previewBox) previewBox.classList.remove('hidden');
+
+        showToast('Snapped! Analyzing record...');
+        await analyzeRecordImage();
+      } catch (err) {
+        showToast('Could not capture frame—tap the square again.');
+      } finally {
+        if (pillLabel) pillLabel.textContent = 'TAP SQUARE TO SNAP';
+        isSnapping = false;
+      }
+    }
+
+    async function processImageBlob(blob) {
+      if (!blob) return;
+      try {
+        const rawDataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = () => reject(new Error('Failed to read image'));
+          reader.readAsDataURL(blob);
+        });
+
+        // Downscale large phone photos safely so Safari never freezes or runs out of memory
+        const img = await new Promise((resolve, reject) => {
+          const el = new Image();
+          el.onload = () => resolve(el);
+          el.onerror = () => reject(new Error('Failed to decode image'));
+          el.src = rawDataUrl;
+        });
+
+        const maxDim = 1280;
+        let targetW = img.naturalWidth || img.width;
+        let targetH = img.naturalHeight || img.height;
+        if (targetW > maxDim || targetH > maxDim) {
+          if (targetW >= targetH) {
+            targetH = Math.round((targetH * maxDim) / targetW);
+            targetW = maxDim;
+          } else {
+            targetW = Math.round((targetW * maxDim) / targetH);
+            targetH = maxDim;
+          }
+        }
+
+        const canvas = document.createElement('canvas');
+        canvas.width = targetW;
+        canvas.height = targetH;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, targetW, targetH);
+
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.88);
+        lastUploadedDataUrl = compressedUrl;
+        lastUploadedBase64 = compressedUrl.split(',')[1];
+        lastUploadedMime = 'image/jpeg';
+
+        const previewBox = document.getElementById('preview-box');
+        const previewImg = document.getElementById('preview-img');
+        if (previewImg) previewImg.src = compressedUrl;
+        if (previewBox) previewBox.classList.remove('hidden');
 
         await analyzeRecordImage();
       } catch (err) {
-        showToast(err.message || 'Failed to load image.');
+        showToast('Could not process that image. Please try again.');
       }
     }
 
@@ -960,6 +1376,268 @@ Return ONLY valid JSON with this exact structure:
       }
 
       throw lastError || new Error('Gemini Vision could not process this photo');
+    }
+
+    // -------------------------------------------------------------------------
+    // NANO BANANA (GEMINI 3.1 FLASH IMAGE): DE-GLARE, COLLECTOR CARDS & EDITS
+    // -------------------------------------------------------------------------
+    async function enhanceRecordPhotoWithNanoBanana() {
+      if (!lastUploadedBase64) {
+        showToast('Take, paste, or choose a record photo first.');
+        return;
+      }
+
+      const activeKey = getActiveGeminiKey();
+      const statusEl = document.getElementById('scan-status');
+      const summaryEl = document.getElementById('scan-summary');
+      const btn = document.getElementById('btn-nano-enhance');
+
+      if (btn) btn.disabled = true;
+      statusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles fa-spin text-amber-400"></i><span class="text-amber-400">Nano Banana de-glaring &amp; restoring photo...</span>`;
+      summaryEl.textContent = 'Removing plastic sleeve reflections, balancing dim shop lighting, and sharpening label typography...';
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const payload = {
+          contents: [{
+            role: 'user',
+            parts: [
+              {
+                text: `Restore and enhance this vinyl record photo (${frameMode}) into a clean, sharp, studio-lit top-down scan. Remove harsh plastic outer-sleeve glare, reflections, shadows, and hand fingers if possible, straighten the perspective, and make all printed text, artist names, tracklists, and catalog numbers crisp and legible without inventing or altering any existing words or numbers.`
+              },
+              {
+                inlineData: {
+                  mimeType: lastUploadedMime,
+                  data: lastUploadedBase64
+                }
+              }
+            ]
+          }],
+          generationConfig: {
+            responseModalities: ['TEXT', 'IMAGE']
+          }
+        };
+
+        const response = await fetchWithBackoff(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result?.error?.message || `HTTP ${response.status}`);
+        }
+
+        const imagePart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+        if (!imagePart) {
+          throw new Error('Nano Banana did not return an enhanced image.');
+        }
+
+        const restoredMime = imagePart.inlineData.mimeType || 'image/png';
+        const restoredBase64 = imagePart.inlineData.data;
+        const restoredDataUrl = `data:${restoredMime};base64,${restoredBase64}`;
+
+        lastUploadedMime = restoredMime;
+        lastUploadedBase64 = restoredBase64;
+        lastUploadedDataUrl = restoredDataUrl;
+
+        const previewImg = document.getElementById('preview-img');
+        if (previewImg) previewImg.src = restoredDataUrl;
+
+        showToast('Photo restored & de-glared! Re-scanning text...');
+        await analyzeRecordImage();
+      } catch (err) {
+        const msg = err.message || 'Could not enhance photo.';
+        if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
+          statusEl.innerHTML = `<i class="fa-solid fa-key text-amber-400"></i><span class="text-amber-400">Gemini API Key Required</span>`;
+          summaryEl.textContent = 'Add your Google AI Studio key in "API Keys" to use Nano Banana De-Glare & Restore.';
+          toggleApiModal();
+        } else {
+          statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">De-Glare Issue</span>`;
+          summaryEl.textContent = msg;
+        }
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function setNanoAspectRatio(ratio) {
+      nanoBananaAspectRatio = ratio;
+      const map = { '1:1': 'ratio-1-1', '4:5': 'ratio-4-5', '9:16': 'ratio-9-16' };
+      Object.entries(map).forEach(([r, id]) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (r === ratio) {
+          el.className = 'px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition';
+        } else {
+          el.className = 'px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition';
+        }
+      });
+    }
+
+    async function generateVinylStudioImage(mode) {
+      const query = (document.getElementById('scout-query')?.value || '').trim();
+      if (!query) {
+        showToast('Scan or enter a record search first.');
+        return;
+      }
+
+      const activeKey = getActiveGeminiKey();
+      const loadingEl = document.getElementById('nano-loading');
+      const loadingTitle = document.getElementById('nano-loading-title');
+      const resultBox = document.getElementById('nano-result-box');
+
+      loadingEl.classList.remove('hidden');
+      resultBox.classList.add('hidden');
+      loadingTitle.textContent = mode === 'card'
+        ? 'Researching release & designing Vinyl Collector Card...'
+        : 'Designing bespoke 12" White-Label Sleeve Artwork...';
+
+      const promptText = mode === 'card'
+        ? `Research the vinyl record "${query}" using Google Search and create a sleek, high-contrast underground house music Vinyl Collector Info Card poster. Include crisp, perfectly legible typography displaying the Artist, Release Title, Record Label, Catalog Number, Year/Country, and Genre/Vibe tags on a dark obsidian and warm amber editorial layout with a realistic vinyl record peeking out of a sleeve.`
+        : `Design an iconic, gallery-grade 12-inch underground house & deep electronic vinyl record sleeve artwork for "${query}". Include stylish, perfectly legible minimal sleeve typography with the title "${query}", subtle matte cardboard paper texture, and authentic underground club record-label aesthetic.`;
+
+      const userParts = [{ text: promptText }];
+      if (lastUploadedBase64) {
+        userParts.push({
+          inlineData: {
+            mimeType: lastUploadedMime,
+            data: lastUploadedBase64
+          }
+        });
+      }
+
+      const firstUserTurn = { role: 'user', parts: userParts };
+      const payload = {
+        contents: [firstUserTurn],
+        generationConfig: {
+          responseModalities: ['IMAGE'],
+          imageConfig: { aspectRatio: nanoBananaAspectRatio }
+        }
+      };
+
+      if (mode === 'card') {
+        payload.tools = [{ google_search: {} }];
+      }
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const response = await fetchWithBackoff(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result?.error?.message || `HTTP ${response.status}`);
+        }
+
+        const modelContent = result?.candidates?.[0]?.content;
+        const imagePart = modelContent?.parts?.find(p => p.inlineData);
+        if (!imagePart) {
+          throw new Error('No image was returned by Nano Banana.');
+        }
+
+        nanoBananaHistory = [firstUserTurn, modelContent];
+        lastGeneratedImageUrl = `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`;
+
+        document.getElementById('nano-result-img').src = lastGeneratedImageUrl;
+        resultBox.classList.remove('hidden');
+        showToast('Vinyl artwork generated with Nano Banana!');
+      } catch (err) {
+        const msg = err.message || 'Image generation failed.';
+        if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
+          showToast('Add your Google AI Studio key in API Keys to use Nano Banana.');
+          toggleApiModal();
+        } else {
+          showToast(`Nano Banana error: ${msg}`);
+        }
+      } finally {
+        loadingEl.classList.add('hidden');
+      }
+    }
+
+    async function refineNanoBananaImage(event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById('nano-refine-input');
+      const instruction = (input?.value || '').trim();
+      if (!instruction) {
+        showToast('Type an edit instruction first.');
+        return;
+      }
+      if (!nanoBananaHistory.length) {
+        showToast('Generate a Vinyl Collector Card or Sleeve Art first.');
+        return;
+      }
+
+      const activeKey = getActiveGeminiKey();
+      const loadingEl = document.getElementById('nano-loading');
+      const loadingTitle = document.getElementById('nano-loading-title');
+      const resultBox = document.getElementById('nano-result-box');
+
+      loadingEl.classList.remove('hidden');
+      resultBox.classList.add('hidden');
+      loadingTitle.textContent = `Refining image: "${instruction}"...`;
+
+      const nextTurn = { role: 'user', parts: [{ text: instruction }] };
+      const updatedHistory = [...nanoBananaHistory, nextTurn];
+
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
+        const response = await fetchWithBackoff(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: updatedHistory,
+            generationConfig: {
+              responseModalities: ['IMAGE'],
+              imageConfig: { aspectRatio: nanoBananaAspectRatio }
+            }
+          })
+        });
+
+        const result = await response.json();
+        if (!response.ok) {
+          throw new Error(result?.error?.message || `HTTP ${response.status}`);
+        }
+
+        const modelContent = result?.candidates?.[0]?.content;
+        const imagePart = modelContent?.parts?.find(p => p.inlineData);
+        if (!imagePart) {
+          throw new Error('Could not refine image.');
+        }
+
+        nanoBananaHistory = [...updatedHistory, modelContent];
+        lastGeneratedImageUrl = `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`;
+
+        document.getElementById('nano-result-img').src = lastGeneratedImageUrl;
+        if (input) input.value = '';
+        resultBox.classList.remove('hidden');
+        showToast('Image updated!');
+      } catch (err) {
+        resultBox.classList.remove('hidden');
+        showToast(`Edit failed: ${err.message || 'Try again.'}`);
+      } finally {
+        loadingEl.classList.add('hidden');
+      }
+    }
+
+    function downloadGeneratedNanoImage() {
+      if (!lastGeneratedImageUrl) return;
+      const slug = (document.getElementById('scout-query')?.value || 'waxdig-vinyl')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '')
+        .slice(0, 40) || 'waxdig-vinyl';
+      const a = document.createElement('a');
+      a.href = lastGeneratedImageUrl;
+      a.download = `${slug}-waxdig.png`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      showToast('Artwork downloaded!');
     }
 
     async function sharePhotoForGoogleLens() {
@@ -1214,7 +1892,258 @@ Return ONLY valid JSON:
       updateSaveButtonState();
 
       renderStoreAndChannelLinks(query);
+      searchInAppAudioPreviews(query);
+      huntWebPreviewLinks(query);
       await searchDiscogsPressings(query);
+    }
+
+    // -------------------------------------------------------------------------
+    // IN-APP DIRECT AUDIO PREVIEWS (APPLE MUSIC / ITUNES + DEEZER JSONP)
+    // -------------------------------------------------------------------------
+    function fetchDeezerJsonp(query) {
+      return new Promise((resolve) => {
+        const cbName = 'waxdig_dz_' + Date.now() + '_' + Math.floor(Math.random() * 10000);
+        const script = document.createElement('script');
+        let settled = false;
+
+        const cleanup = () => {
+          if (window[cbName]) delete window[cbName];
+          if (script.parentNode) script.parentNode.removeChild(script);
+        };
+
+        const timer = setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            cleanup();
+            resolve([]);
+          }
+        }, 7000);
+
+        window[cbName] = (data) => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          cleanup();
+          const tracks = Array.isArray(data?.data) ? data.data : [];
+          resolve(tracks.filter(t => t.preview).slice(0, 5).map(t => ({
+            source: 'Deezer',
+            badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40',
+            title: t.title || 'Untitled',
+            artist: t.artist?.name || 'Unknown Artist',
+            album: t.album?.title || '',
+            artwork: t.album?.cover_medium || t.album?.cover || '',
+            previewUrl: t.preview,
+            externalUrl: t.link || `https://www.deezer.com/search/${encodeURIComponent(query)}`
+          })));
+        };
+
+        script.onerror = () => {
+          if (!settled) {
+            settled = true;
+            clearTimeout(timer);
+            cleanup();
+            resolve([]);
+          }
+        };
+
+        script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=6&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function fetchItunesPreviews(query) {
+      try {
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=5`;
+        const res = await fetch(url);
+        if (!res.ok) return [];
+        const data = await res.json();
+        const items = Array.isArray(data?.results) ? data.results : [];
+        return items.filter(t => t.previewUrl).map(t => ({
+          source: 'Apple Music',
+          badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40',
+          title: t.trackName || 'Untitled',
+          artist: t.artistName || 'Unknown Artist',
+          album: t.collectionName || '',
+          artwork: t.artworkUrl100 || t.artworkUrl60 || '',
+          previewUrl: t.previewUrl,
+          externalUrl: t.trackViewUrl || `https://music.apple.com/us/search?term=${encodeURIComponent(query)}`
+        }));
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function searchInAppAudioPreviews(query) {
+      const container = document.getElementById('inapp-audio-results');
+      const countEl = document.getElementById('inapp-audio-count');
+      if (!container || !countEl) return;
+
+      countEl.textContent = 'Scanning streams...';
+      container.innerHTML = `<div class="text-xs font-mono text-zinc-400 py-1.5"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Fetching playable 30-sec previews from Apple Music &amp; Deezer...</div>`;
+
+      const [itunesTracks, deezerTracks] = await Promise.all([
+        fetchItunesPreviews(query),
+        fetchDeezerJsonp(query)
+      ]);
+
+      // Merge and deduplicate by artist + track title
+      const seen = new Set();
+      const combined = [...deezerTracks, ...itunesTracks].filter(item => {
+        const key = `${item.artist.toLowerCase()}::${item.title.toLowerCase()}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).slice(0, 6);
+
+      countEl.textContent = `${combined.length} playable clip${combined.length === 1 ? '' : 's'}`;
+
+      if (!combined.length) {
+        container.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
+            No streaming 30-sec clips found on Apple Music or Deezer for "${escHtml(query)}" (common for vinyl-only underground pressings). Check the <strong>Web-Wide Preview Links</strong> and vinyl shops below!
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = combined.map(track => `
+        <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2.5">
+          <div class="flex items-center gap-3">
+            <img
+              src="${escHtml(track.artwork)}"
+              onerror="this.src='https://placehold.co/64x64/18181b/a1a1aa?text=Audio'"
+              alt="Track artwork"
+              class="w-12 h-12 rounded-lg object-cover bg-zinc-900 border border-zinc-800 shrink-0"
+            />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${track.badgeClass}">${escHtml(track.source)}</span>
+                <span class="text-xs font-bold text-white truncate">${escHtml(track.title)}</span>
+              </div>
+              <div class="text-[11px] text-amber-400 truncate mt-0.5">${escHtml(track.artist)}${track.album ? ` &bull; ${escHtml(track.album)}` : ''}</div>
+            </div>
+            <a
+              href="${track.externalUrl}"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="Open full track"
+              class="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-400 hover:text-white shrink-0 transition"
+            >
+              <i class="fa-solid fa-arrow-up-right-from-square text-xs"></i>
+            </a>
+          </div>
+          <audio controls preload="none" class="w-full h-9 rounded-lg">
+            <source src="${escHtml(track.previewUrl)}" />
+          </audio>
+        </div>
+      `).join('');
+    }
+
+    // -------------------------------------------------------------------------
+    // LIVE WEB-WIDE PREVIEW LINK HUNTER (GEMINI + GOOGLE SEARCH GROUNDING)
+    // -------------------------------------------------------------------------
+    async function huntWebPreviewLinks(explicitQuery) {
+      const query = (explicitQuery || document.getElementById('scout-query')?.value || '').trim();
+      const container = document.getElementById('web-preview-results');
+      const btn = document.getElementById('btn-hunt-web-previews');
+      if (!query || !container) return;
+
+      const activeKey = getActiveGeminiKey();
+      if (!activeKey) {
+        container.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span>Connect your free Gemini key in <strong>API Keys</strong> to automatically hunt direct preview links across SoundCloud, Bandcamp, Last.fm, Traxsource, Juno, and vinyl shops.</span>
+            <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-semibold shrink-0">Add Key</button>
+          </div>
+        `;
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      container.innerHTML = `<div class="text-xs font-mono text-sky-400 py-1.5"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Hunting live audio preview pages across the web...</div>`;
+
+      const huntPrompt = `Find direct listening pages and audio preview links anywhere on the web for the vinyl record / track "${query}". Prioritize non-YouTube audio preview pages like Bandcamp, SoundCloud, Juno Records, deejay.de, Decks.de, Clone.nl, Phonica Records, Traxsource, Beatport, Last.fm, Mixcloud, Boomkat, Hard Wax, and Discogs. Briefly list what you found in 1-2 sentences.`;
+
+      try {
+        const modelsToTry = [GEMINI_MODEL, 'gemini-2.5-flash'];
+        let data = null;
+        let lastErr = null;
+
+        for (const modelName of modelsToTry) {
+          const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
+          const res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              contents: [{ parts: [{ text: huntPrompt }] }],
+              tools: [{ google_search: {} }],
+              generationConfig: { temperature: 0.2 }
+            })
+          });
+          const json = await res.json();
+          if (res.ok) {
+            data = json;
+            break;
+          }
+          lastErr = new Error(json?.error?.message || `HTTP ${res.status}`);
+        }
+
+        if (!data) throw lastErr || new Error('Could not search web previews.');
+
+        const candidate = data?.candidates?.[0];
+        const summaryText = (candidate?.content?.parts || []).map(p => p.text || '').join(' ').trim();
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+
+        const seenUrls = new Set();
+        const links = chunks
+          .map(c => c?.web)
+          .filter(w => w && w.uri)
+          .filter(w => {
+            if (seenUrls.has(w.uri)) return false;
+            seenUrls.add(w.uri);
+            return true;
+          })
+          .slice(0, 8);
+
+        if (!links.length) {
+          container.innerHTML = `
+            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
+              ${summaryText ? escHtml(summaryText) : `No direct preview pages returned for "${escHtml(query)}". Try the direct shop buttons below.`}
+            </div>
+          `;
+          return;
+        }
+
+        container.innerHTML = `
+          ${summaryText ? `<p class="text-xs text-zinc-300 leading-relaxed pb-1">${escHtml(summaryText)}</p>` : ''}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${links.map(link => {
+              let host = 'Web Preview';
+              try {
+                host = new URL(link.uri).hostname.replace(/^www\./, '');
+              } catch (e) {}
+              return `
+                <a
+                  href="${escHtml(link.uri)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="group flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-sky-500/60 transition"
+                >
+                  <div class="min-w-0">
+                    <div class="text-[10px] font-mono uppercase tracking-wider text-sky-400 truncate">${escHtml(host)}</div>
+                    <div class="text-xs font-semibold text-zinc-100 group-hover:text-white truncate mt-0.5">${escHtml(link.title || link.uri)}</div>
+                  </div>
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-zinc-500 group-hover:text-sky-400 shrink-0"></i>
+                </a>
+              `;
+            }).join('')}
+          </div>
+        `;
+      } catch (err) {
+        container.innerHTML = `<div class="text-xs text-zinc-400 py-1">Live web hunt unavailable right now (${escHtml(err.message)}). Use the instant shop &amp; platform buttons below.</div>`;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
     }
 
     function renderStoreAndChannelLinks(query) {
@@ -1222,13 +2151,6 @@ Return ONLY valid JSON:
       const qHouseEnc = encodeURIComponent(`${query} house vinyl`);
 
       const sources = [
-        {
-          name: 'YouTube Underground',
-          desc: 'Full rips, vinyl channels & track previews',
-          url: `https://www.youtube.com/results?search_query=${qHouseEnc}`,
-          icon: 'fa-brands fa-youtube',
-          accent: 'text-red-400 border-red-500/30 hover:border-red-500/70'
-        },
         {
           name: 'Juno Records (juno.co.uk)',
           desc: 'UK house audio snippets & stock check',
@@ -1242,6 +2164,48 @@ Return ONLY valid JSON:
           url: `https://www.deejay.de/${qEnc}`,
           icon: 'fa-solid fa-headphones',
           accent: 'text-amber-400 border-amber-500/30 hover:border-amber-500/70'
+        },
+        {
+          name: 'SoundCloud',
+          desc: 'Promos, white-label clips, mixes & full streams',
+          url: `https://soundcloud.com/search?q=${qEnc}`,
+          icon: 'fa-brands fa-soundcloud',
+          accent: 'text-orange-400 border-orange-500/30 hover:border-orange-500/70'
+        },
+        {
+          name: 'Bandcamp',
+          desc: 'Independent labels, vinyl & full track streams',
+          url: `https://bandcamp.com/search?q=${qEnc}`,
+          icon: 'fa-brands fa-bandcamp',
+          accent: 'text-cyan-400 border-cyan-500/30 hover:border-cyan-500/70'
+        },
+        {
+          name: 'Last.fm',
+          desc: 'Track previews, similar artists & release tags',
+          url: `https://www.last.fm/search?q=${qEnc}`,
+          icon: 'fa-brands fa-lastfm',
+          accent: 'text-red-400 border-red-500/30 hover:border-red-500/70'
+        },
+        {
+          name: 'Traxsource',
+          desc: 'Underground house & deep house audio previews',
+          url: `https://www.traxsource.com/search?term=${qEnc}`,
+          icon: 'fa-solid fa-compact-disc',
+          accent: 'text-sky-400 border-sky-500/30 hover:border-sky-500/70'
+        },
+        {
+          name: 'Beatport',
+          desc: 'Club, tech & deep house waveform previews',
+          url: `https://www.beatport.com/search?q=${qEnc}`,
+          icon: 'fa-solid fa-wave-square',
+          accent: 'text-lime-400 border-lime-500/30 hover:border-lime-500/70'
+        },
+        {
+          name: 'Clone.nl',
+          desc: 'Rotterdam underground vinyl & audio snippets',
+          url: `https://clone.nl/search/?query=${qEnc}`,
+          icon: 'fa-solid fa-record-vinyl',
+          accent: 'text-teal-400 border-teal-500/30 hover:border-teal-500/70'
         },
         {
           name: 'Redeye Records',
@@ -1259,17 +2223,17 @@ Return ONLY valid JSON:
         },
         {
           name: 'Discogs Web',
-          desc: 'Master release, label & embedded videos',
+          desc: 'Master release, label & marketplace',
           url: `https://www.discogs.com/search/?q=${qEnc}&type=release`,
           icon: 'fa-solid fa-compact-disc',
           accent: 'text-purple-400 border-purple-500/30 hover:border-purple-500/70'
         },
         {
-          name: 'Bandcamp',
-          desc: 'Independent labels, vinyl & full track streams',
-          url: `https://bandcamp.com/search?q=${qEnc}`,
-          icon: 'fa-brands fa-bandcamp',
-          accent: 'text-cyan-400 border-cyan-500/30 hover:border-cyan-500/70'
+          name: 'YouTube Underground',
+          desc: 'Full vinyl rips & rare channel uploads',
+          url: `https://www.youtube.com/results?search_query=${qHouseEnc}`,
+          icon: 'fa-brands fa-youtube',
+          accent: 'text-red-400 border-red-500/30 hover:border-red-500/70'
         },
         {
           name: 'eBay Vinyl',
@@ -1280,7 +2244,7 @@ Return ONLY valid JSON:
         },
         {
           name: 'Google Web Search',
-          desc: 'Deep web, blogs, SoundCloud & Bandcamp',
+          desc: 'Deep web, blogs, Mixcloud & forums',
           url: `https://www.google.com/search?q=${qHouseEnc}`,
           icon: 'fa-brands fa-google',
           accent: 'text-blue-400 border-blue-500/30 hover:border-blue-500/70'
@@ -1409,7 +2373,7 @@ Return ONLY valid JSON:
 
       const token = getPersistentValue(STORAGE_TOKEN_KEY);
       box.classList.remove('hidden');
-      box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist & YouTube videos...</div>`;
+      box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist &amp; YouTube videos...</div>`;
 
       try {
         const res = await fetch(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`);
@@ -1455,12 +2419,25 @@ Return ONLY valid JSON:
     // INITIALIZE ON PAGE LOAD
     // -------------------------------------------------------------------------
     document.addEventListener('DOMContentLoaded', () => {
-      setupPwaAppIconAndManifest();
-      restoreKeysFromUrlHash();
-      refreshTokenIndicator();
-      renderSavedSearches();
-      updateSaveButtonState();
-      initPasteAndDropListeners();
+      try { setupPwaAppIconAndManifest(); } catch (e) {}
+      try { restoreKeysFromUrlHash(); } catch (e) {}
+      try { refreshTokenIndicator(); } catch (e) {}
+      try { renderSavedSearches(); } catch (e) {}
+      try { updateSaveButtonState(); } catch (e) {}
+      try { initPasteAndDropListeners(); } catch (e) {}
+      startLiveCamera(false);
+
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          stopLiveCamera();
+        } else {
+          startLiveCamera(false);
+        }
+      });
+
+      window.addEventListener('pageshow', () => {
+        if (!liveStream) startLiveCamera(false);
+      });
 
       const queryInput = document.getElementById('scout-query');
       if (queryInput) {
