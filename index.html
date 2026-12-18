@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.1</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.3</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -120,9 +120,8 @@
           </div>
           <ol class="list-decimal list-inside space-y-1 text-zinc-300">
             <li>Open your GitHub Pages link in <strong>Safari</strong> (make sure your API keys are saved first!).</li>
-            <li>Tap the <strong>Share</strong> icon (<i class="fa-solid fa-arrow-up-from-bracket text-sky-400"></i>) at the bottom of Safari.</li>
-            <li>Scroll down and tap <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li>
-            <li>WaxDig now launches full-screen from your Home Screen with its own vinyl icon!</li>
+            <li>To stop Safari from re-asking for Camera permission: tap the <strong>Page Settings icon</strong> left of the URL bar &rarr; <strong>Website Settings</strong> &rarr; <strong>Camera</strong> &rarr; <strong>Allow</strong>.</li>
+            <li>Tap the <strong>Share</strong> icon (<i class="fa-solid fa-arrow-up-from-bracket text-sky-400"></i>) at the bottom of Safari &rarr; <strong>Add to Home Screen</strong> &rarr; <strong>Add</strong>.</li>
           </ol>
         </div>
 
@@ -290,7 +289,7 @@
           </div>
         </div>
 
-        <!-- Always-Visible Square Focus Frame (No 9999px shadow so iOS never blacks out the video) -->
+        <!-- Always-Visible Square Focus Frame -->
         <div id="live-reticle-layer" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div
             id="focus-snap-square"
@@ -318,7 +317,7 @@
         <!-- Permission Error Banner (Hidden unless camera permission is actually blocked) -->
         <div id="camera-error-banner" class="hidden absolute inset-x-3 bottom-3 z-20 rounded-xl bg-zinc-950/95 border border-amber-500/40 p-3 text-center space-y-2">
           <p id="camera-error-msg" class="text-[11px] text-zinc-300 leading-relaxed">
-            Camera access is needed for the live lens. Tap Allow in Safari, or enable Camera in Website Settings.
+            Camera access is needed for the live lens. Set Safari Website Settings &rarr; Camera &rarr; Allow so it never re-asks.
           </p>
           <button
             type="button"
@@ -352,7 +351,7 @@
       </div>
 
       <p class="text-[11px] font-mono text-zinc-500 text-center">
-        Tip: On iPhone, take a screenshot &rarr; tap <strong>Copy and Delete</strong> &rarr; tap <strong>Paste Screenshot</strong> above (no photo saved!).
+        Tip: On iPhone Safari, tap the page icon next to the URL &rarr; <strong>Website Settings &rarr; Camera &rarr; Allow</strong> so it stays on without re-asking.
       </p>
 
       <!-- Photo Preview & AI Scan Status -->
@@ -368,7 +367,7 @@
             <span>Reading record details...</span>
           </div>
           <p id="scan-summary" class="text-xs text-zinc-400 leading-relaxed">
-            Extracting every printed word, catalog number, and visual cue—then automatically searching audio previews.
+            Extracting artist, title, label &amp; catalog number—then matching via Google &amp; Discogs.
           </p>
           <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2 pt-1">
             <button type="button" onclick="reanalyzeLastImage()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
@@ -448,6 +447,22 @@
 
     <!-- STEP 3: INSTANT UNDERGROUND HOUSE AUDIO PREVIEWS (EVERYWHERE ON THE WEB) -->
     <section id="audio-hub" class="hidden space-y-5">
+      <!-- Discogs Database Matches (Now Google-Powered + Multi-Pass Fuzzy Search) -->
+      <div class="rounded-2xl bg-zinc-900/90 border border-amber-500/35 p-4 sm:p-5 space-y-4 shadow-lg">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <i class="fa-solid fa-compact-disc text-amber-400"></i>
+            <div>
+              <h3 class="text-sm font-bold text-white leading-tight">Discogs Pressing Matches</h3>
+              <p class="text-[11px] font-mono text-zinc-400">Google-assisted release resolver + smart Discogs lookup</p>
+            </div>
+          </div>
+          <span id="discogs-count" class="text-xs font-mono text-amber-400">Searching...</span>
+        </div>
+
+        <div id="discogs-results" class="space-y-3"></div>
+      </div>
+
       <!-- Instant In-App Audio Previews (No YouTube Needed: Apple Music & Deezer Streams) -->
       <div class="rounded-2xl bg-zinc-900/90 border border-emerald-500/30 p-4 sm:p-5 space-y-3.5 shadow-lg">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -475,7 +490,7 @@
             </div>
             <div>
               <h3 class="text-sm font-bold text-white leading-tight">Web-Wide Preview Links (Found Anywhere)</h3>
-              <p class="text-[11px] font-mono text-zinc-400">Live web hunt across SoundCloud, Bandcamp, Last.fm, Traxsource, Juno &amp; more</p>
+              <p class="text-[11px] font-mono text-zinc-400">Live web hunt across Discogs, SoundCloud, Bandcamp, Last.fm, Traxsource &amp; Juno</p>
             </div>
           </div>
           <button
@@ -594,19 +609,6 @@
           </form>
         </div>
       </div>
-
-      <!-- Discogs Database Matches & Embedded Audio Player -->
-      <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <i class="fa-solid fa-compact-disc text-amber-400"></i>
-            <h3 class="text-sm font-bold text-white">Discogs Pressing Matches</h3>
-          </div>
-          <span id="discogs-count" class="text-xs font-mono text-zinc-400">Searching...</span>
-        </div>
-
-        <div id="discogs-results" class="space-y-3"></div>
-      </div>
     </section>
   </main>
 
@@ -617,7 +619,12 @@
     const STORAGE_TOKEN_KEY = 'waxdig_discogs_token_v1';
     const STORAGE_GEMINI_KEY = 'waxdig_gemini_key_v1';
     const STORAGE_SAVED_KEY = 'waxdig_saved_searches_v1';
-    const GEMINI_MODEL = 'gemini-3-flash-preview';
+    const GEMINI_FALLBACK_MODELS = [
+      'gemini-4-hydrogen',
+      'gemini-3.8-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3-flash-preview'
+    ];
     const GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image';
     const apiKey = ""; // Runtime-injected key when testing in Canvas Preview
 
@@ -625,6 +632,7 @@
     let lastUploadedDataUrl = '';
     let lastUploadedBase64 = '';
     let lastUploadedMime = 'image/jpeg';
+    let lastScanMeta = null; // { artist, title, label, catno }
     let deferredInstallPrompt = null;
     let nanoBananaAspectRatio = '1:1';
     let nanoBananaHistory = [];
@@ -877,8 +885,40 @@
     }
 
     // -------------------------------------------------------------------------
-    // LIVE IN-APP CAMERA VIEWFINDER & TAP-SQUARE-TO-SNAP
+    // LIVE IN-APP CAMERA VIEWFINDER (NO UNNECESSARY RE-PROMPTS ON APP SWITCH)
     // -------------------------------------------------------------------------
+    function isCameraStreamAlive() {
+      return Boolean(
+        liveStream &&
+        liveStream.active &&
+        liveTrack &&
+        liveTrack.readyState === 'live'
+      );
+    }
+
+    async function resumeOrStartLiveCamera(isUserGesture = false) {
+      const video = document.getElementById('live-video');
+      const icon = document.getElementById('live-lens-icon');
+      const label = document.getElementById('live-lens-label');
+
+      // If the granted camera stream is still alive after returning from YouTube,
+      // simply resume playback WITHOUT calling getUserMedia() again!
+      if (isCameraStreamAlive() && video) {
+        if (video.srcObject !== liveStream) {
+          video.srcObject = liveStream;
+        }
+        try {
+          await video.play();
+        } catch (e) {}
+        if (icon) icon.className = 'fa-solid fa-crosshairs text-emerald-400';
+        if (label) label.textContent = 'SCANNER READY';
+        return;
+      }
+
+      // Only request a fresh stream if we don't have an active one
+      await startLiveCamera(isUserGesture);
+    }
+
     async function startLiveCamera(isUserGesture = false) {
       if (liveCameraStarting) return;
 
@@ -894,6 +934,12 @@
         if (errorMsg) errorMsg.textContent = 'Live camera requires HTTPS (open WaxDig on your GitHub Pages link in Safari or Chrome).';
         if (label) label.textContent = 'HTTPS REQUIRED';
         if (icon) icon.className = 'fa-solid fa-triangle-exclamation text-red-400';
+        return;
+      }
+
+      // Avoid double-prompting if stream is already live
+      if (isCameraStreamAlive()) {
+        await resumeOrStartLiveCamera(isUserGesture);
         return;
       }
 
@@ -920,6 +966,13 @@
 
         liveStream = stream;
         liveTrack = stream.getVideoTracks()[0] || null;
+
+        if (liveTrack) {
+          liveTrack.onended = () => {
+            if (icon) icon.className = 'fa-solid fa-pause text-amber-400';
+            if (label) label.textContent = 'TAP TO WAKE LENS';
+          };
+        }
 
         // Strictly muted & inline so iOS renders the live lens right inside the box
         video.playsInline = true;
@@ -974,11 +1027,11 @@
         if (errorBanner) errorBanner.classList.remove('hidden');
         if (errorMsg) {
           errorMsg.textContent = err && err.name === 'NotAllowedError'
-            ? 'Camera permission was denied. In Safari, tap AA / Settings -> Website Settings -> Camera -> Allow, then reload.'
+            ? 'Camera permission is set to Ask/Deny. In Safari, tap the Page Settings icon -> Website Settings -> Camera -> Allow so it never re-asks.'
             : 'Could not start rear camera. Tap Allow Camera to retry.';
         }
         if (isUserGesture) {
-          showToast('Allow camera access in your browser settings to use the Live Lens.');
+          showToast('Set Safari Website Settings -> Camera -> Allow.');
         }
       } finally {
         liveCameraStarting = false;
@@ -1007,8 +1060,8 @@
       const video = document.getElementById('live-video');
 
       // If the lens isn't actively streaming yet, wake it up immediately
-      if (!liveStream || !video || !video.videoWidth || !video.videoHeight) {
-        await startLiveCamera(true);
+      if (!isCameraStreamAlive() || !video || !video.videoWidth || !video.videoHeight) {
+        await resumeOrStartLiveCamera(true);
         return;
       }
 
@@ -1045,8 +1098,8 @@
       const flashEl = document.getElementById('shutter-flash');
       const pillLabel = document.getElementById('snap-pill-label');
 
-      if (!video || !liveStream || !video.videoWidth || !video.videoHeight) {
-        await startLiveCamera(true);
+      if (!video || !isCameraStreamAlive() || !video.videoWidth || !video.videoHeight) {
+        await resumeOrStartLiveCamera(true);
         return;
       }
 
@@ -1119,7 +1172,6 @@
           reader.readAsDataURL(blob);
         });
 
-        // Downscale large phone photos safely so Safari never freezes or runs out of memory
         const img = await new Promise((resolve, reject) => {
           const el = new Image();
           el.onload = () => resolve(el);
@@ -1192,7 +1244,6 @@
     }
 
     function initPasteAndDropListeners() {
-      // Global Cmd+V / Ctrl+V paste support
       window.addEventListener('paste', async (e) => {
         const items = e.clipboardData && e.clipboardData.items;
         if (!items) return;
@@ -1209,7 +1260,6 @@
         }
       });
 
-      // Drag & drop support onto Step 1 card
       const dropZone = document.getElementById('drop-zone-card');
       if (!dropZone) return;
       ['dragenter', 'dragover'].forEach(evtName => {
@@ -1241,7 +1291,7 @@
     }
 
     // -------------------------------------------------------------------------
-    // BARCODE DETECTOR + GEMINI VISION FULL-TEXT & ARTWORK READER
+    // BARCODE DETECTOR + GEMINI VISION CLEAN STRUCTURED READER
     // -------------------------------------------------------------------------
     async function tryNativeBarcodeScan(imgEl) {
       if (!('BarcodeDetector' in window)) return '';
@@ -1257,6 +1307,14 @@
       return '';
     }
 
+    function cleanDiscogsQuery(raw) {
+      return String(raw || '')
+        .replace(/\b(33\s*1\/3|33\s*rpm|45\s*rpm|rpm|stereo|mono|side\s*[a-d1-4]|logo\s*side|info\s*side|this\s*side|that\s*side|all\s*rights\s*reserved|made\s*in\s*\w+|produced\s*by|written\s*by|mixed\s*by|mastered\s*by|published\s*by|copyright|vinyl|12"|12\s*inch|ep|lp)\b/gi, ' ')
+        .replace(/[|•·()[\]{}"'®™©]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     async function analyzeRecordImage() {
       const statusEl = document.getElementById('scan-status');
       const summaryEl = document.getElementById('scan-summary');
@@ -1265,6 +1323,7 @@
       const imgEl = document.getElementById('preview-img');
       const barcode = await tryNativeBarcodeScan(imgEl);
       if (barcode && frameMode === 'barcode') {
+        lastScanMeta = { artist: '', title: '', label: '', catno: barcode };
         statusEl.innerHTML = `<i class="fa-solid fa-barcode text-emerald-400"></i><span class="text-emerald-400">Barcode detected: ${escHtml(barcode)}</span>`;
         summaryEl.textContent = 'Automatically searching audio previews for this barcode.';
         document.getElementById('scout-query').value = barcode;
@@ -1277,36 +1336,61 @@
       const activeKey = getActiveGeminiKey();
       const prompt = frameMode === 'cover'
         ? `You are an expert underground house, deep house, disco, and electronic vinyl record digger with encyclopedic visual memory of album covers and 12" sleeves.
-Examine this photo or website screenshot of a vinyl cover carefully:
-1. Read ANY printed artist name, EP/album title, track title, label name, or catalog number (ignore phone status bar icons, browser UI, or generic copyright rim text).
-2. EVEN IF THERE ARE NO WORDS OR ONLY ARTWORK/PHOTOGRAPHY/ILLUSTRATION, visually recognize the cover artwork and identify the exact Artist, Release Title, and Record Label!
+Examine this photo or screenshot of a vinyl cover carefully:
+1. Extract the exact Artist, Release/Track Title, Record Label, and Catalog Number.
+2. EVEN IF THERE ARE NO WORDS, visually recognize the cover artwork and identify the Artist, Release Title, and Record Label.
+3. IMPORTANT: Keep "full_text_query" SHORT and CLEAN (just Artist + Title, or Label + Cat#). Do NOT include filler words like "Stereo", "33 RPM", "Side A", "12 inch", "Produced by", or copyright rim text—those break Discogs search!
 
-Return ONLY valid JSON with this exact structure:
+Return ONLY valid JSON:
 {
-  "full_text_query": "Best combined search query (Artist + Title + Label/Cat#) to find this release",
-  "all_words": ["Artist - Title", "Artist", "Title", "Label or Cat#"],
+  "full_text_query": "Short clean Artist Title (or Label Cat#) ideal for Discogs/Google",
+  "artist": "Artist name or empty string",
+  "title": "Release or main track title or empty string",
+  "label": "Record label name or empty string",
+  "catno": "Catalog number like CAT-014 or empty string",
+  "all_words": ["Artist - Title", "Cat#", "Label", "Track Name"],
   "summary": "1-sentence description identifying the cover art, artist, release, and label"
 }`
-        : `You are an expert underground house & electronic vinyl record digger. Examine this photo or website screenshot of a vinyl record (${frameMode}).
-Extract EVERY meaningful word, artist name, track title, record label, catalog number, or barcode shown on the record/listing—ignoring phone battery/time status bars, browser buttons, or tiny generic legal copyright rim text.
-If the record has NO words (textless white label, stamped label, or pure artwork), visually identify the release, label logo/color pattern, or describe the distinctive artwork.
+        : `You are an expert underground house & electronic vinyl record digger. Examine this photo or screenshot of a vinyl center label or sleeve (${frameMode}).
+Extract the Artist, Release/Track Title, Record Label, and Catalog Number (cat# is often printed in small font like "ABC 012" or "XYZ-004").
+IMPORTANT: Keep "full_text_query" SHORT and CLEAN (only the 2 to 5 strongest identifying words: Artist + Title, or Label + Cat#). Strictly EXCLUDE noise words like "33 1/3 RPM", "45 RPM", "STEREO", "Side A/B", "A1/B1", "Produced by", "All rights reserved", or phone UI text—those break Discogs API search!
 
-Return ONLY valid JSON with this exact structure:
+Return ONLY valid JSON:
 {
-  "full_text_query": "Best combined search query containing all meaningful words/catalog numbers/artist on the record",
-  "all_words": ["Phrase 1", "Word 2", "Catalog #"],
-  "summary": "1-sentence description of what was identified on the label/cover"
+  "full_text_query": "Short clean Artist Title or Label Cat# (2-5 words max)",
+  "artist": "Artist name or empty string",
+  "title": "Release or track title or empty string",
+  "label": "Record label name or empty string",
+  "catno": "Catalog number or empty string",
+  "all_words": ["Artist - Title", "Cat#", "Label", "Track 1", "Track 2"],
+  "summary": "1-sentence description of what was read on the label/cover"
 }`;
 
       try {
         const parsed = await callGeminiVisionWithFallback(activeKey, prompt, lastUploadedMime, lastUploadedBase64);
 
+        lastScanMeta = {
+          artist: (parsed.artist || '').trim(),
+          title: (parsed.title || '').trim(),
+          label: (parsed.label || '').trim(),
+          catno: (parsed.catno || '').trim()
+        };
+
         const words = Array.isArray(parsed.all_words) ? parsed.all_words.filter(Boolean) : [];
+        if (lastScanMeta.catno && !words.includes(lastScanMeta.catno)) words.unshift(lastScanMeta.catno);
         if (barcode && !words.includes(barcode)) words.unshift(barcode);
 
-        const combinedQuery = (parsed.full_text_query || words.join(' ') || barcode || '').trim();
+        const combinedQuery = cleanDiscogsQuery(
+          parsed.full_text_query ||
+          [lastScanMeta.artist, lastScanMeta.title].filter(Boolean).join(' ') ||
+          [lastScanMeta.label, lastScanMeta.catno].filter(Boolean).join(' ') ||
+          words[0] ||
+          barcode ||
+          ''
+        );
+
         statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span class="text-emerald-400">Scan Complete</span>`;
-        summaryEl.textContent = parsed.summary || 'Extracted all visible text and visual clues from your image.';
+        summaryEl.textContent = parsed.summary || 'Extracted clean artist, title, and catalog clues from your image.';
 
         if (combinedQuery) {
           document.getElementById('scout-query').value = combinedQuery;
@@ -1334,10 +1418,9 @@ Return ONLY valid JSON with this exact structure:
     }
 
     async function callGeminiVisionWithFallback(keyToUse, prompt, mimeType, base64Data) {
-      const modelsToTry = [GEMINI_MODEL, 'gemini-2.5-flash', 'gemini-2.0-flash'];
       let lastError = null;
 
-      for (const modelName of modelsToTry) {
+      for (const modelName of GEMINI_FALLBACK_MODELS) {
         try {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(keyToUse)}`;
           const response = await fetch(endpoint, {
@@ -1685,19 +1768,29 @@ Return ONLY valid JSON with this exact structure:
 
       const artPrompt = `You are a vinyl record visual recognition specialist (like Shazam for album covers and center labels).
 Look closely at the artwork, photography, typography, colors, illustration, or label logo in this image or screenshot—even if there are ZERO words printed on it.
-Identify the exact Artist, Album/EP/Single Title, Record Label, and Year if recognizable, plus key visual descriptors.
+Identify the exact Artist, Album/EP/Single Title, Record Label, and Catalog Number if recognizable.
 
 Return ONLY valid JSON:
 {
-  "full_text_query": "Exact Artist and Release Title (or best visual match query)",
+  "full_text_query": "Short clean Artist Release Title",
+  "artist": "Artist name or empty",
+  "title": "Release title or empty",
+  "label": "Record label or empty",
+  "catno": "Catalog number or empty",
   "all_words": ["Artist - Release Title", "Artist", "Record Label", "Visual Keyword"],
   "summary": "What this artwork/cover is (Artist, Release, Label, and visual match details)"
 }`;
 
       try {
         const parsed = await callGeminiVisionWithFallback(activeKey, artPrompt, lastUploadedMime, lastUploadedBase64);
+        lastScanMeta = {
+          artist: (parsed.artist || '').trim(),
+          title: (parsed.title || '').trim(),
+          label: (parsed.label || '').trim(),
+          catno: (parsed.catno || '').trim()
+        };
         const words = Array.isArray(parsed.all_words) ? parsed.all_words.filter(Boolean) : [];
-        const combinedQuery = (parsed.full_text_query || words.join(' ') || '').trim();
+        const combinedQuery = cleanDiscogsQuery(parsed.full_text_query || words.join(' ') || '');
 
         statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-sky-400"></i><span class="text-sky-400">Artwork Identified</span>`;
         summaryEl.textContent = parsed.summary || 'Visual cover match complete.';
@@ -1737,7 +1830,7 @@ Return ONLY valid JSON:
       if (fullQuery && words.length > 1) {
         chips.push(`
           <button type="button" onclick="applyClueQuery('${escAttr(fullQuery)}')" class="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 text-xs font-semibold transition">
-            All Words: "${escHtml(fullQuery)}"
+            Clean Match: "${escHtml(fullQuery)}"
           </button>
         `);
       }
@@ -1759,11 +1852,13 @@ Return ONLY valid JSON:
     }
 
     function applyClueQuery(text) {
+      lastScanMeta = null;
       document.getElementById('scout-query').value = text;
       runAudioScout();
     }
 
     function appendClueQuery(text) {
+      lastScanMeta = null;
       const input = document.getElementById('scout-query');
       const current = input.value.trim();
       input.value = current ? `${current} ${text}` : text;
@@ -1771,6 +1866,7 @@ Return ONLY valid JSON:
     }
 
     function clearQuery() {
+      lastScanMeta = null;
       document.getElementById('scout-query').value = '';
       document.getElementById('clue-chips').classList.add('hidden');
       document.getElementById('audio-hub').classList.add('hidden');
@@ -1834,6 +1930,7 @@ Return ONLY valid JSON:
     }
 
     function loadSavedSearch(query) {
+      lastScanMeta = null;
       document.getElementById('scout-query').value = query;
       updateSaveButtonState();
       runAudioScout();
@@ -1879,7 +1976,7 @@ Return ONLY valid JSON:
     }
 
     // -------------------------------------------------------------------------
-    // MULTI-STORE & CHANNEL AUDIO SEARCH ENGINE
+    // MULTI-STORE, GOOGLE-ASSISTED DISCOGS & AUDIO SEARCH ENGINE
     // -------------------------------------------------------------------------
     async function runAudioScout(event) {
       if (event) event.preventDefault();
@@ -1896,8 +1993,9 @@ Return ONLY valid JSON:
 
       renderStoreAndChannelLinks(query);
       searchInAppAudioPreviews(query);
-      huntWebPreviewLinks(query);
-      await searchDiscogsPressings(query);
+      // Run Google Web Hunt and Google-Assisted Discogs Resolver in parallel
+      const googleDiscogsPromise = huntWebPreviewLinks(query);
+      await searchDiscogsPressings(query, googleDiscogsPromise);
     }
 
     // -------------------------------------------------------------------------
@@ -1989,7 +2087,6 @@ Return ONLY valid JSON:
         fetchDeezerJsonp(query)
       ]);
 
-      // Merge and deduplicate by artist + track title
       const seen = new Set();
       const combined = [...deezerTracks, ...itunesTracks].filter(item => {
         const key = `${item.artist.toLowerCase()}::${item.title.toLowerCase()}`;
@@ -2003,7 +2100,7 @@ Return ONLY valid JSON:
       if (!combined.length) {
         container.innerHTML = `
           <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
-            No streaming 30-sec clips found on Apple Music or Deezer for "${escHtml(query)}" (common for vinyl-only underground pressings). Check the <strong>Web-Wide Preview Links</strong> and vinyl shops below!
+            No streaming 30-sec clips found on Apple Music or Deezer for "${escHtml(query)}" (common for vinyl-only underground pressings). Check the <strong>Discogs Matches</strong> and <strong>Web-Wide Preview Links</strong>!
           </div>
         `;
         return;
@@ -2043,36 +2140,57 @@ Return ONLY valid JSON:
     }
 
     // -------------------------------------------------------------------------
-    // LIVE WEB-WIDE PREVIEW LINK HUNTER (GEMINI + GOOGLE SEARCH GROUNDING)
+    // LIVE WEB-WIDE PREVIEW LINK HUNTER (RETURNS DISCOGS MATCHES FOUND BY GOOGLE)
     // -------------------------------------------------------------------------
+    function extractDiscogsIdsFromTextAndLinks(text, links) {
+      const releaseIds = new Set();
+      const masterIds = new Set();
+      const allSources = [text || '', ...(links || []).map(l => `${l.uri || ''} ${l.title || ''}`)];
+
+      for (const src of allSources) {
+        const relMatches = src.matchAll(/discogs\.com\/(?:[a-z]{2}\/)?release\/(\d+)/gi);
+        for (const m of relMatches) releaseIds.add(Number(m[1]));
+
+        const masterMatches = src.matchAll(/discogs\.com\/(?:[a-z]{2}\/)?master\/(\d+)/gi);
+        for (const m of masterMatches) masterIds.add(Number(m[1]));
+      }
+
+      return {
+        releaseIds: Array.from(releaseIds).slice(0, 4),
+        masterIds: Array.from(masterIds).slice(0, 3)
+      };
+    }
+
     async function huntWebPreviewLinks(explicitQuery) {
       const query = (explicitQuery || document.getElementById('scout-query')?.value || '').trim();
       const container = document.getElementById('web-preview-results');
       const btn = document.getElementById('btn-hunt-web-previews');
-      if (!query || !container) return;
+      if (!query || !container) return { releaseIds: [], masterIds: [], links: [], resolvedQuery: '' };
 
       const activeKey = getActiveGeminiKey();
       if (!activeKey) {
         container.innerHTML = `
           <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <span>Connect your free Gemini key in <strong>API Keys</strong> to automatically hunt direct preview links across SoundCloud, Bandcamp, Last.fm, Traxsource, Juno, and vinyl shops.</span>
+            <span>Connect your free Gemini key in <strong>API Keys</strong> to use Google-powered Discogs &amp; preview hunting.</span>
             <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-semibold shrink-0">Add Key</button>
           </div>
         `;
-        return;
+        return { releaseIds: [], masterIds: [], links: [], resolvedQuery: '' };
       }
 
       if (btn) btn.disabled = true;
-      container.innerHTML = `<div class="text-xs font-mono text-sky-400 py-1.5"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Hunting live audio preview pages across the web...</div>`;
+      container.innerHTML = `<div class="text-xs font-mono text-sky-400 py-1.5"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Searching Google for exact Discogs release &amp; audio previews...</div>`;
 
-      const huntPrompt = `Find direct listening pages and audio preview links anywhere on the web for the vinyl record / track "${query}". Prioritize non-YouTube audio preview pages like Bandcamp, SoundCloud, Juno Records, deejay.de, Decks.de, Clone.nl, Phonica Records, Traxsource, Beatport, Last.fm, Mixcloud, Boomkat, Hard Wax, and Discogs. Briefly list what you found in 1-2 sentences.`;
+      const huntPrompt = `Search Google for the vinyl record "${query}".
+1. Find the exact Discogs release page (discogs.com/release/...) and state the exact Artist - Title and Catalog Number as listed on Discogs.
+2. Find direct audio preview pages across Bandcamp, SoundCloud, Juno Records, deejay.de, Decks.de, Clone.nl, Traxsource, Beatport, and Last.fm.
+Keep your summary concise (1-2 sentences) and include any exact discogs.com/release/ ID if found.`;
 
       try {
-        const modelsToTry = [GEMINI_MODEL, 'gemini-2.5-flash'];
         let data = null;
         let lastErr = null;
 
-        for (const modelName of modelsToTry) {
+        for (const modelName of GEMINI_FALLBACK_MODELS) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
           const res = await fetch(endpoint, {
             method: 'POST',
@@ -2080,7 +2198,7 @@ Return ONLY valid JSON:
             body: JSON.stringify({
               contents: [{ parts: [{ text: huntPrompt }] }],
               tools: [{ google_search: {} }],
-              generationConfig: { temperature: 0.2 }
+              generationConfig: { temperature: 0.15 }
             })
           });
           const json = await res.json();
@@ -2108,13 +2226,28 @@ Return ONLY valid JSON:
           })
           .slice(0, 8);
 
+        const discogsHits = extractDiscogsIdsFromTextAndLinks(summaryText, links);
+
+        // Also capture any clean Discogs page title (e.g., "Artist – Title – Vinyl (12") | Discogs")
+        const discogsLink = links.find(l => /discogs\.com/i.test(l.uri || '') || /discogs/i.test(l.title || ''));
+        let resolvedQuery = '';
+        if (discogsLink && discogsLink.title) {
+          resolvedQuery = cleanDiscogsQuery(
+            discogsLink.title
+              .replace(/\|\s*Discogs.*$/i, '')
+              .replace(/–\s*Vinyl.*$/i, '')
+              .replace(/-\s*Discogs.*$/i, '')
+              .replace(/[–—]/g, ' ')
+          );
+        }
+
         if (!links.length) {
           container.innerHTML = `
             <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
               ${summaryText ? escHtml(summaryText) : `No direct preview pages returned for "${escHtml(query)}". Try the direct shop buttons below.`}
             </div>
           `;
-          return;
+          return { ...discogsHits, links, resolvedQuery };
         }
 
         container.innerHTML = `
@@ -2142,8 +2275,11 @@ Return ONLY valid JSON:
             }).join('')}
           </div>
         `;
+
+        return { ...discogsHits, links, resolvedQuery };
       } catch (err) {
         container.innerHTML = `<div class="text-xs text-zinc-400 py-1">Live web hunt unavailable right now (${escHtml(err.message)}). Use the instant shop &amp; platform buttons below.</div>`;
+        return { releaseIds: [], masterIds: [], links: [], resolvedQuery: '' };
       } finally {
         if (btn) btn.disabled = false;
       }
@@ -2152,8 +2288,16 @@ Return ONLY valid JSON:
     function renderStoreAndChannelLinks(query) {
       const qEnc = encodeURIComponent(query);
       const qHouseEnc = encodeURIComponent(`${query} house vinyl`);
+      const qGoogleDiscogs = encodeURIComponent(`${query} site:discogs.com`);
 
       const sources = [
+        {
+          name: 'Google -> Discogs Match',
+          desc: 'Google-ranked exact Discogs release pages',
+          url: `https://www.google.com/search?q=${qGoogleDiscogs}`,
+          icon: 'fa-brands fa-google',
+          accent: 'text-amber-400 border-amber-500/40 hover:border-amber-500/80'
+        },
         {
           name: 'Juno Records (juno.co.uk)',
           desc: 'UK house audio snippets & stock check',
@@ -2244,13 +2388,6 @@ Return ONLY valid JSON:
           url: `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(query + ' vinyl')}`,
           icon: 'fa-solid fa-tags',
           accent: 'text-yellow-400 border-yellow-500/30 hover:border-yellow-500/70'
-        },
-        {
-          name: 'Google Web Search',
-          desc: 'Deep web, blogs, Mixcloud & forums',
-          url: `https://www.google.com/search?q=${qHouseEnc}`,
-          icon: 'fa-brands fa-google',
-          accent: 'text-blue-400 border-blue-500/30 hover:border-blue-500/70'
         }
       ];
 
@@ -2277,9 +2414,43 @@ Return ONLY valid JSON:
     }
 
     // -------------------------------------------------------------------------
-    // DISCOGS API SEARCH & IN-APP YOUTUBE PLAYER
+    // GOOGLE-ASSISTED + MULTI-PASS DISCOGS API SEARCH & IN-APP AUDIO PLAYER
     // -------------------------------------------------------------------------
-    async function searchDiscogsPressings(query) {
+    async function fetchDiscogsSearchPass(paramsObj, token) {
+      const params = new URLSearchParams({ type: 'release', per_page: '6', token, ...paramsObj });
+      const res = await fetch(`https://api.discogs.com/database/search?${params.toString()}`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data?.results) ? data.results : [];
+    }
+
+    async function fetchDiscogsReleaseSummary(releaseId, token) {
+      try {
+        const res = await fetch(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`);
+        if (!res.ok) return null;
+        const rel = await res.json();
+        const artistStr = Array.isArray(rel.artists)
+          ? rel.artists.map(a => (a.name || '').replace(/\s*\(\d+\)$/, '')).filter(Boolean).join(', ')
+          : '';
+        const title = artistStr ? `${artistStr} - ${rel.title || ''}` : (rel.title || 'Untitled Release');
+        const firstLabel = Array.isArray(rel.labels) && rel.labels[0] ? rel.labels[0] : {};
+        return {
+          id: rel.id,
+          title,
+          label: [firstLabel.name || 'Unknown Label'],
+          catno: firstLabel.catno || 'No Cat#',
+          year: rel.year || '',
+          country: rel.country || '',
+          cover_image: (Array.isArray(rel.images) && rel.images[0] && (rel.images[0].uri150 || rel.images[0].uri)) || rel.thumb || '',
+          uri: rel.uri ? rel.uri.replace(/^https?:\/\/www\.discogs\.com/i, '') : `/release/${rel.id}`,
+          fromGoogle: true
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function searchDiscogsPressings(query, googleDiscogsPromise = null) {
       const container = document.getElementById('discogs-results');
       const countEl = document.getElementById('discogs-count');
       const token = getPersistentValue(STORAGE_TOKEN_KEY);
@@ -2288,27 +2459,98 @@ Return ONLY valid JSON:
         countEl.textContent = 'Token optional';
         container.innerHTML = `
           <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 text-xs text-zinc-400 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <span>Add a free Discogs Personal Access Token in <strong>API Keys</strong> to load pressing details and playable YouTube tracks right inside this page.</span>
+            <span>Add a free Discogs Personal Access Token in <strong>API Keys</strong> to load pressing details and playable tracks right inside this page.</span>
             <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-semibold shrink-0">Add Token</button>
           </div>
         `;
         return;
       }
 
-      countEl.textContent = 'Searching Discogs...';
-      container.innerHTML = `<div class="text-xs font-mono text-zinc-400 py-2"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Querying Discogs catalog...</div>`;
+      countEl.textContent = 'Matching via Google & Discogs...';
+      container.innerHTML = `<div class="text-xs font-mono text-zinc-400 py-2"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Running smart Discogs + Google release resolver...</div>`;
 
       try {
-        const url = `https://api.discogs.com/database/search?q=${encodeURIComponent(query)}&type=release&per_page=8&token=${encodeURIComponent(token)}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`Discogs API (${res.status})`);
-        const data = await res.json();
-        const results = data.results || [];
+        const cleaned = cleanDiscogsQuery(query);
+        const merged = [];
+        const seenIds = new Set();
 
+        const addUnique = (items) => {
+          for (const item of items) {
+            if (item && item.id && !seenIds.has(Number(item.id))) {
+              seenIds.add(Number(item.id));
+              merged.push(item);
+            }
+          }
+        };
+
+        // Pass 1: Wait for Google Search grounding to hand us exact Discogs release IDs (just like Googling it!)
+        let googleInfo = { releaseIds: [], masterIds: [], resolvedQuery: '' };
+        if (googleDiscogsPromise) {
+          try {
+            googleInfo = await googleDiscogsPromise;
+          } catch (e) {}
+        }
+
+        if (googleInfo.releaseIds && googleInfo.releaseIds.length) {
+          const directReleases = await Promise.all(
+            googleInfo.releaseIds.map(id => fetchDiscogsReleaseSummary(id, token))
+          );
+          addUnique(directReleases.filter(Boolean));
+        }
+
+        // Pass 2: If Google gave us a clean Discogs title, query Discogs with that exact title
+        if (merged.length < 4 && googleInfo.resolvedQuery && googleInfo.resolvedQuery.toLowerCase() !== cleaned.toLowerCase()) {
+          const gTitleHits = await fetchDiscogsSearchPass({ q: googleInfo.resolvedQuery }, token);
+          addUnique(gTitleHits.map(r => ({ ...r, fromGoogle: true })));
+        }
+
+        // Pass 3: Structured catno / artist+title from Vision scan (much more accurate than a long raw string)
+        if (merged.length < 4 && lastScanMeta) {
+          if (lastScanMeta.catno) {
+            const catHits = await fetchDiscogsSearchPass({ catno: lastScanMeta.catno }, token);
+            addUnique(catHits);
+          }
+          if (merged.length < 4 && (lastScanMeta.artist || lastScanMeta.title)) {
+            const structuredParams = {};
+            if (lastScanMeta.artist) structuredParams.artist = lastScanMeta.artist;
+            if (lastScanMeta.title) structuredParams.release_title = lastScanMeta.title;
+            const structHits = await fetchDiscogsSearchPass(structuredParams, token);
+            addUnique(structHits);
+          }
+        }
+
+        // Pass 4: Cleaned main query
+        if (merged.length < 4 && cleaned) {
+          const cleanHits = await fetchDiscogsSearchPass({ q: cleaned }, token);
+          addUnique(cleanHits);
+        }
+
+        // Pass 5: Fuzzy fallback — if Discogs still found 0 results on a long query, try shorter 3-word and 2-word cores
+        if (merged.length === 0 && cleaned) {
+          const words = cleaned.split(/\s+/).filter(w => w.length > 1);
+          if (words.length > 3) {
+            const shortHits = await fetchDiscogsSearchPass({ q: words.slice(0, 3).join(' ') }, token);
+            addUnique(shortHits);
+          }
+          if (merged.length === 0 && words.length > 2) {
+            const shorterHits = await fetchDiscogsSearchPass({ q: words.slice(0, 2).join(' ') }, token);
+            addUnique(shorterHits);
+          }
+        }
+
+        const results = merged.slice(0, 8);
         countEl.textContent = `${results.length} match${results.length === 1 ? '' : 'es'}`;
 
         if (!results.length) {
-          container.innerHTML = `<div class="text-xs text-zinc-400 py-2">No direct Discogs API hits for "${escHtml(query)}". Try tapping one of the individual word chips above or use the store buttons.</div>`;
+          container.innerHTML = `
+            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400 space-y-2">
+              <div>No exact Discogs API hits for "${escHtml(query)}". Tap one of the shorter word chips above, or open the direct Google &rarr; Discogs search:</div>
+              <a href="https://www.google.com/search?q=${encodeURIComponent(query + ' site:discogs.com')}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300 font-bold">
+                <i class="fa-brands fa-google"></i>
+                <span>Search "${escHtml(query)}" on Discogs via Google</span>
+              </a>
+            </div>
+          `;
           return;
         }
 
@@ -2318,10 +2560,12 @@ Return ONLY valid JSON:
           const year = r.year || '';
           const country = r.country || '';
           const thumb = r.cover_image || r.thumb || '';
-          const releaseUrl = r.uri ? `https://www.discogs.com${r.uri}` : `https://www.discogs.com/release/${r.id}`;
+          const releaseUrl = r.uri && r.uri.startsWith('http')
+            ? r.uri
+            : (r.uri ? `https://www.discogs.com${r.uri}` : `https://www.discogs.com/release/${r.id}`);
 
           return `
-            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-3">
+            <div class="rounded-xl bg-zinc-950 border ${r.fromGoogle ? 'border-amber-500/45' : 'border-zinc-800'} p-3 space-y-3">
               <div class="flex items-start gap-3">
                 <img
                   src="${escHtml(thumb)}"
@@ -2330,7 +2574,10 @@ Return ONLY valid JSON:
                   class="w-16 h-16 rounded-lg object-cover bg-zinc-900 border border-zinc-800 shrink-0"
                 />
                 <div class="flex-1 min-w-0">
-                  <div class="text-xs font-bold text-white leading-snug">${escHtml(r.title || 'Untitled Release')}</div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    ${r.fromGoogle ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[9px] font-mono font-bold text-amber-300">GOOGLE MATCH</span>` : ''}
+                    <div class="text-xs font-bold text-white leading-snug">${escHtml(r.title || 'Untitled Release')}</div>
+                  </div>
                   <div class="text-[11px] font-mono text-amber-400 mt-0.5">${escHtml(label)} &bull; ${escHtml(catno)}</div>
                   <div class="text-[11px] text-zinc-400 mt-0.5">${escHtml([country, year].filter(Boolean).join(' • '))}</div>
 
@@ -2376,7 +2623,7 @@ Return ONLY valid JSON:
 
       const token = getPersistentValue(STORAGE_TOKEN_KEY);
       box.classList.remove('hidden');
-      box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist &amp; YouTube videos...</div>`;
+      box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist &amp; audio videos...</div>`;
 
       try {
         const res = await fetch(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`);
@@ -2411,7 +2658,7 @@ Return ONLY valid JSON:
 
         box.innerHTML = `
           ${tracks ? `<div><div class="text-[10px] font-mono uppercase text-zinc-500 mb-1">Tracklist</div>${tracks}</div>` : ''}
-          ${videos ? `<div class="space-y-2.5 pt-1"><div class="text-[10px] font-mono uppercase text-emerald-400">Embedded Audio Previews</div>${videos}</div>` : `<div class="text-[11px] text-zinc-400">No embedded Discogs YouTube videos on this pressing—use the YouTube or Juno links above!</div>`}
+          ${videos ? `<div class="space-y-2.5 pt-1"><div class="text-[10px] font-mono uppercase text-emerald-400">Embedded Audio Previews</div>${videos}</div>` : `<div class="text-[11px] text-zinc-400">No embedded Discogs videos on this pressing—check the Instant Audio Previews or Juno/Bandcamp links below!</div>`}
         `;
       } catch (err) {
         box.innerHTML = `<div class="text-[11px] text-red-400">Could not load release details (${escHtml(err.message)}).</div>`;
@@ -2430,16 +2677,12 @@ Return ONLY valid JSON:
       try { initPasteAndDropListeners(); } catch (e) {}
       startLiveCamera(false);
 
+      // Keep the granted camera session alive across quick app switches (like YouTube)
+      // so iOS Safari does NOT re-prompt for camera permission every time you return.
       document.addEventListener('visibilitychange', () => {
-        if (document.hidden) {
-          stopLiveCamera();
-        } else {
-          startLiveCamera(false);
+        if (!document.hidden) {
+          resumeOrStartLiveCamera(false);
         }
-      });
-
-      window.addEventListener('pageshow', () => {
-        if (!liveStream) startLiveCamera(false);
       });
 
       const queryInput = document.getElementById('scout-query');
