@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.11</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.13</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -798,7 +798,60 @@
       } catch (e) {}
       try {
         const maxAge = clean ? 60 * 60 * 24 * 365 : 0;
-        document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(clean)}; max-age=${maxAge}; path=/; SameSite=Lax`;
+        const secureFlag = window.location.protocol === 'https:' ? '; Secure' : '';
+        document.cookie = `${encodeURIComponent(key)}=${encodeURIComponent(clean)}; max-age=${maxAge}; path=/; SameSite=Lax${secureFlag}`;
+      } catch (e) {}
+      saveKeyToIdb(key, clean);
+    }
+
+    function openKeyIdb() {
+      return new Promise((resolve, reject) => {
+        if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
+        const req = indexedDB.open('waxdig_keys_db', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('kv')) {
+            db.createObjectStore('kv');
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveKeyToIdb(key, value) {
+      try {
+        const db = await openKeyIdb();
+        const tx = db.transaction('kv', 'readwrite');
+        const store = tx.objectStore('kv');
+        if (value) store.put(value, key);
+        else store.delete(key);
+      } catch (e) {}
+    }
+
+    async function restoreKeysFromIdb() {
+      try {
+        const db = await openKeyIdb();
+        const keysToCheck = [STORAGE_GEMINI_KEY, STORAGE_TOKEN_KEY];
+        let restoredAny = false;
+        await Promise.all(keysToCheck.map(k => new Promise((resolve) => {
+          if (getPersistentValue(k)) return resolve();
+          const tx = db.transaction('kv', 'readonly');
+          const req = tx.objectStore('kv').get(k);
+          req.onsuccess = () => {
+            const val = typeof req.result === 'string' ? req.result.trim() : '';
+            if (val) {
+              try { localStorage.setItem(k, val); } catch (e) {}
+              restoredAny = true;
+            }
+            resolve();
+          };
+          req.onerror = () => resolve();
+        })));
+        if (restoredAny) {
+          refreshTokenIndicator();
+          syncKeysToUrlAndManifest();
+        }
       } catch (e) {}
     }
 
@@ -821,13 +874,35 @@
       return '';
     }
 
+    function buildKeyHashParams() {
+      const gVal = getPersistentValue(STORAGE_GEMINI_KEY);
+      const dVal = getPersistentValue(STORAGE_TOKEN_KEY);
+      const params = new URLSearchParams();
+      if (gVal) params.set('gemini', gVal);
+      if (dVal) params.set('discogs', dVal);
+      return params.toString();
+    }
+
+    function syncKeysToUrlAndManifest() {
+      try {
+        const hashStr = buildKeyHashParams();
+        const base = window.location.href.split('#')[0];
+        const nextUrl = hashStr ? `${base}#${hashStr}` : base;
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState(null, '', nextUrl);
+        }
+      } catch (e) {}
+      try { setupPwaAppIconAndManifest(); } catch (e) {}
+    }
+
     function restoreKeysFromUrlHash() {
       try {
         const hash = (window.location.hash || '').replace(/^#/, '');
-        if (!hash) return;
-        const params = new URLSearchParams(hash);
-        const gKey = params.get('gemini');
-        const dKey = params.get('discogs');
+        const search = (window.location.search || '').replace(/^\?/, '');
+        const hashParams = new URLSearchParams(hash);
+        const searchParams = new URLSearchParams(search);
+        const gKey = hashParams.get('gemini') || searchParams.get('gemini');
+        const dKey = hashParams.get('discogs') || searchParams.get('discogs');
         if (gKey) setPersistentValue(STORAGE_GEMINI_KEY, gKey);
         if (dKey) setPersistentValue(STORAGE_TOKEN_KEY, dKey);
       } catch (e) {}
@@ -873,8 +948,9 @@
       setPersistentValue(STORAGE_GEMINI_KEY, gVal);
       setPersistentValue(STORAGE_TOKEN_KEY, dVal);
       refreshTokenIndicator();
+      syncKeysToUrlAndManifest();
       toggleApiModal();
-      showToast('API keys saved!');
+      showToast('API keys saved & linked to this URL!');
     }
 
     function copyTextFallback(text) {
@@ -930,10 +1006,14 @@
         const touchIcon = document.getElementById('apple-touch-icon');
         if (touchIcon) touchIcon.href = iconUrl;
 
+        const base = window.location.href.split('#')[0];
+        const hashStr = buildKeyHashParams();
+        const manifestStartUrl = hashStr ? `${base}#${hashStr}` : base;
+
         const manifest = {
           name: 'WaxDig — Vinyl Audio Scout',
           short_name: 'WaxDig',
-          start_url: window.location.href.split('#')[0],
+          start_url: manifestStartUrl,
           display: 'standalone',
           background_color: '#09090b',
           theme_color: '#09090b',
@@ -943,12 +1023,15 @@
         const manifestLink = document.getElementById('pwa-manifest');
         if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
 
-        window.addEventListener('beforeinstallprompt', (e) => {
-          e.preventDefault();
-          deferredInstallPrompt = e;
-          const btn = document.getElementById('btn-native-pwa-install');
-          if (btn) btn.classList.remove('hidden');
-        });
+        if (!window._waxdigInstallHooked) {
+          window._waxdigInstallHooked = true;
+          window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const btn = document.getElementById('btn-native-pwa-install');
+            if (btn) btn.classList.remove('hidden');
+          });
+        }
       } catch (e) {}
     }
 
@@ -2999,6 +3082,29 @@ Keep your summary concise (1-2 sentences).`;
       box.classList.remove('hidden');
       box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist &amp; audio videos...</div>`;
 
+      try {
+        const res = await fetchWithTimeout(
+          `https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`,
+          {},
+          9000
+        );
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`);
+        }
+        const rel = await res.json();
+
+        const tracks = (rel.tracklist || [])
+          .filter(t => t && t.title)
+          .map(t => `
+            <div class="flex items-center justify-between gap-2 text-[11px] py-1 border-b border-zinc-800/60 last:border-0">
+              <div class="min-w-0 truncate">
+                <span class="font-mono text-amber-400 mr-1.5">${escHtml(t.position || '')}</span>
+                <span class="text-zinc-200">${escHtml(t.title)}</span>
+              </div>
+              <span class="font-mono text-zinc-500 shrink-0">${escHtml(t.duration || '')}</span>
+            </div>
+          `).join('');
+
         const videos = (rel.videos || []).slice(0, 5).map(v => {
           const match = (v.uri || '').match(/(?:v=|youtu\.be\/)([a-zA-Z0-9_-]{11})/);
           const ytId = match ? match[1] : '';
@@ -3043,9 +3149,10 @@ Keep your summary concise (1-2 sentences).`;
     // INITIALIZE ON PAGE LOAD
     // -------------------------------------------------------------------------
     document.addEventListener('DOMContentLoaded', () => {
-      try { setupPwaAppIconAndManifest(); } catch (e) {}
       try { restoreKeysFromUrlHash(); } catch (e) {}
+      try { syncKeysToUrlAndManifest(); } catch (e) {}
       try { refreshTokenIndicator(); } catch (e) {}
+      restoreKeysFromIdb();
       try { renderSavedSearches(); } catch (e) {}
       try { renderSearchHistory(); } catch (e) {}
       try { updateSaveButtonState(); } catch (e) {}
