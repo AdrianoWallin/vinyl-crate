@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.16</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.17</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -641,6 +641,813 @@
     let globalStatusActionType = '';
     let bracketFlashTimer = null;
     let storeMatches = {}; // { storeId: matchedUrl }
+
+    // -------------------------------------------------------------------------
+    // CORE UTILITIES (HTML ESCAPE, TOAST, CLIPBOARD, TIMEOUT FETCH)
+    // -------------------------------------------------------------------------
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(msg, durationMs = 2800) {
+      const el = document.getElementById('toast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, durationMs);
+    }
+
+    function copyTextSafe(text) {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+      const controller = new AbortController();
+      const externalSignal = options.signal;
+      const onExternalAbort = () => controller.abort();
+      if (externalSignal) {
+        if (externalSignal.aborted) controller.abort();
+        else externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+      }
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+        if (externalSignal) externalSignal.removeEventListener('abort', onExternalAbort);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // GLOBAL STATUS BANNER & VIEWFINDER BRACKET FLASH
+    // -------------------------------------------------------------------------
+    function flashViewfinderBrackets(type) {
+      const brackets = document.querySelectorAll('[data-bracket]');
+      if (!brackets.length) return;
+      const colorClass = type === 'success' ? 'border-emerald-400' : 'border-red-500';
+      brackets.forEach(b => {
+        b.classList.remove('border-amber-400', 'border-emerald-400', 'border-red-500');
+        b.classList.add(colorClass);
+      });
+      if (bracketFlashTimer) clearTimeout(bracketFlashTimer);
+      bracketFlashTimer = setTimeout(() => {
+        brackets.forEach(b => {
+          b.classList.remove('border-emerald-400', 'border-red-500');
+          b.classList.add('border-amber-400');
+        });
+      }, 950);
+    }
+
+    function setGlobalStatus(type, title, detail, actionType = '') {
+      const banner = document.getElementById('global-status-banner');
+      const iconWrap = document.getElementById('global-status-icon-wrap');
+      const icon = document.getElementById('global-status-icon');
+      const badge = document.getElementById('global-status-badge');
+      const titleEl = document.getElementById('global-status-title');
+      const detailEl = document.getElementById('global-status-detail');
+      const actionBtn = document.getElementById('global-status-action');
+      if (!banner) return;
+
+      globalStatusActionType = actionType || '';
+      banner.classList.remove('hidden', 'bg-emerald-950/60', 'border-emerald-500/40', 'bg-amber-950/60', 'border-amber-500/40', 'bg-red-950/60', 'border-red-500/40', 'bg-zinc-900', 'border-zinc-700');
+      iconWrap.className = 'w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border';
+      badge.className = 'px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider';
+
+      if (type === 'success') {
+        banner.classList.add('bg-emerald-950/60', 'border-emerald-500/40');
+        iconWrap.classList.add('bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-400');
+        icon.className = 'fa-solid fa-circle-check text-base';
+        badge.classList.add('bg-emerald-500/20', 'text-emerald-300');
+        badge.textContent = 'SUCCESS';
+        flashViewfinderBrackets('success');
+      } else if (type === 'warn') {
+        banner.classList.add('bg-amber-950/60', 'border-amber-500/40');
+        iconWrap.classList.add('bg-amber-500/15', 'border-amber-500/40', 'text-amber-400');
+        icon.className = 'fa-solid fa-triangle-exclamation text-base';
+        badge.classList.add('bg-amber-500/20', 'text-amber-300');
+        badge.textContent = 'NO MATCH';
+      } else if (type === 'error') {
+        banner.classList.add('bg-red-950/60', 'border-red-500/40');
+        iconWrap.classList.add('bg-red-500/15', 'border-red-500/40', 'text-red-400');
+        icon.className = 'fa-solid fa-circle-xmark text-base';
+        badge.classList.add('bg-red-500/20', 'text-red-300');
+        badge.textContent = 'FAILED';
+        flashViewfinderBrackets('error');
+      } else {
+        banner.classList.add('bg-zinc-900', 'border-zinc-700');
+        iconWrap.classList.add('bg-amber-500/15', 'border-amber-500/40', 'text-amber-400');
+        icon.className = 'fa-solid fa-circle-notch fa-spin text-base';
+        badge.classList.add('bg-zinc-800', 'text-amber-300');
+        badge.textContent = 'WORKING';
+      }
+
+      titleEl.textContent = title || '';
+      detailEl.textContent = detail || '';
+
+      if (actionType === 'google-lens') {
+        actionBtn.className = 'px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 text-[11px] font-bold transition';
+        actionBtn.textContent = 'Google Lens';
+        actionBtn.classList.remove('hidden');
+      } else if (actionType === 'retry-scan' || actionType === 'retry-search') {
+        actionBtn.className = 'px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 text-[11px] font-bold transition';
+        actionBtn.textContent = 'Retry';
+        actionBtn.classList.remove('hidden');
+      } else {
+        actionBtn.classList.add('hidden');
+      }
+    }
+
+    function hideGlobalStatus() {
+      const banner = document.getElementById('global-status-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function handleGlobalStatusAction() {
+      if (globalStatusActionType === 'google-lens') {
+        openDirectGoogleLens();
+      } else if (globalStatusActionType === 'retry-scan') {
+        reanalyzeLastImage();
+      } else if (globalStatusActionType === 'retry-search') {
+        runAudioScout();
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PRIMARY TAB SWITCHER (SCANNER / HISTORY)
+    // -------------------------------------------------------------------------
+    function switchMainTab(tab) {
+      const scannerBtn = document.getElementById('tab-btn-scanner');
+      const historyBtn = document.getElementById('tab-btn-history');
+      const scannerPanel = document.getElementById('tab-panel-scanner');
+      const historyPanel = document.getElementById('tab-panel-history');
+
+      if (tab === 'history') {
+        scannerPanel.classList.add('hidden');
+        historyPanel.classList.remove('hidden');
+        scannerBtn.className = 'py-2 px-3 rounded-xl text-zinc-400 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition';
+        historyBtn.className = 'py-2 px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 transition';
+        renderSearchHistory();
+      } else {
+        historyPanel.classList.add('hidden');
+        scannerPanel.classList.remove('hidden');
+        scannerBtn.className = 'py-2 px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 transition';
+        historyBtn.className = 'py-2 px-3 rounded-xl text-zinc-400 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // INSTALL MODAL & DYNAMIC PWA MANIFEST (CARRIES KEYS TO HOME SCREEN)
+    // -------------------------------------------------------------------------
+    function toggleInstallModal() {
+      const m = document.getElementById('install-modal');
+      if (m) m.classList.toggle('hidden');
+    }
+
+    async function triggerNativeInstallPrompt() {
+      if (!deferredInstallPrompt) return;
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      const btn = document.getElementById('btn-native-pwa-install');
+      if (btn) btn.classList.add('hidden');
+    }
+
+    function copyShortcutInstructions() {
+      const text = `iPhone Screenshot -> WaxDig Setup:\n1. Take a screenshot -> tap thumbnail -> Done -> Copy and Delete.\n2. Open WaxDig and tap "Paste Screenshot".\nOr create an Apple Shortcut: Receive Images from Share Sheet -> Copy to Clipboard -> Open URL: ${window.location.href}`;
+      if (copyTextSafe(text)) showToast('Copied iOS Share setup instructions!');
+      else showToast('Could not copy automatically.');
+    }
+
+    function updateDynamicPwaMetadata() {
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 180"><rect width="180" height="180" rx="40" fill="#09090b"/><circle cx="90" cy="90" r="66" fill="#18181b" stroke="#f59e0b" stroke-width="6"/><circle cx="90" cy="90" r="24" fill="#f59e0b"/><circle cx="90" cy="90" r="7" fill="#09090b"/></svg>`;
+        const iconUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgIcon)}`;
+        const appleIcon = document.getElementById('apple-touch-icon');
+        if (appleIcon) appleIcon.href = iconUrl;
+
+        const manifest = {
+          name: 'WaxDig — Vinyl Audio Scout',
+          short_name: 'WaxDig',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#09090b',
+          theme_color: '#09090b',
+          icons: [{ src: iconUrl, sizes: '180x180', type: 'image/svg+xml' }]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/json' });
+        const manifestEl = document.getElementById('pwa-manifest');
+        if (manifestEl) manifestEl.href = URL.createObjectURL(manifestBlob);
+      } catch (e) {}
+    }
+
+    // -------------------------------------------------------------------------
+    // TRIPLE-LAYER API KEY STORAGE (LOCALSTORAGE + COOKIE + INDEXEDDB + HASH)
+    // -------------------------------------------------------------------------
+    function setCookie(name, value, days = 365) {
+      try {
+        const exp = new Date(Date.now() + days * 864e5).toUTCString();
+        document.cookie = `${name}=${encodeURIComponent(value)}; expires=${exp}; path=/; SameSite=Lax`;
+      } catch (e) {}
+    }
+
+    function getCookie(name) {
+      try {
+        const match = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+        return match ? decodeURIComponent(match[1]) : '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function openKeyDb() {
+      return new Promise((resolve) => {
+        try {
+          const req = indexedDB.open(IDB_NAME, 1);
+          req.onupgradeneeded = () => {
+            if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+              req.result.createObjectStore(IDB_STORE);
+            }
+          };
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => resolve(null);
+        } catch (e) {
+          resolve(null);
+        }
+      });
+    }
+
+    async function idbGet(key) {
+      const db = await openKeyDb();
+      if (!db) return '';
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(key);
+          req.onsuccess = () => resolve(req.result || '');
+          req.onerror = () => resolve('');
+        } catch (e) {
+          resolve('');
+        }
+      });
+    }
+
+    async function idbSet(key, val) {
+      const db = await openKeyDb();
+      if (!db) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(val, key);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (e) {
+          resolve();
+        }
+      });
+    }
+
+    function getGeminiKey() {
+      try {
+        const stored = (localStorage.getItem(STORAGE_GEMINI_KEY) || getCookie(STORAGE_GEMINI_KEY) || '').trim();
+        return stored || apiKey || '';
+      } catch (e) {
+        return apiKey || '';
+      }
+    }
+
+    function getDiscogsToken() {
+      try {
+        return (localStorage.getItem(STORAGE_TOKEN_KEY) || getCookie(STORAGE_TOKEN_KEY) || '').trim();
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function syncKeysToUrlHash() {
+      try {
+        const g = getGeminiKey();
+        const d = getDiscogsToken();
+        const params = new URLSearchParams();
+        if (g && g !== apiKey) params.set('gk', g);
+        if (d) params.set('dt', d);
+        const hashStr = params.toString();
+        if (hashStr) {
+          history.replaceState(null, '', `${window.location.pathname}${window.location.search}#${hashStr}`);
+        }
+        updateDynamicPwaMetadata();
+      } catch (e) {}
+    }
+
+    function updateApiKeyDots() {
+      const hasGemini = Boolean(getGeminiKey());
+      const hasDiscogs = Boolean(getDiscogsToken());
+      const mainDot = document.getElementById('api-dot');
+      const gDot = document.getElementById('status-gemini-dot');
+      const dDot = document.getElementById('status-discogs-dot');
+
+      if (gDot) gDot.className = `w-1.5 h-1.5 rounded-full ${hasGemini ? 'bg-emerald-400' : 'bg-red-400'}`;
+      if (dDot) dDot.className = `w-1.5 h-1.5 rounded-full ${hasDiscogs ? 'bg-emerald-400' : 'bg-red-400'}`;
+      if (mainDot) {
+        mainDot.className = `w-2 h-2 rounded-full ${hasGemini && hasDiscogs ? 'bg-emerald-400' : (hasGemini || hasDiscogs ? 'bg-amber-400' : 'bg-red-400')}`;
+      }
+    }
+
+    async function hydrateKeysOnStartup() {
+      try {
+        // 1. Check URL hash first (supports permanent link & Home Screen carry-over)
+        const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
+        let g = (hashParams.get('gk') || '').trim();
+        let d = (hashParams.get('dt') || '').trim();
+
+        // 2. Fallback to localStorage -> Cookie -> IndexedDB
+        if (!g) g = (localStorage.getItem(STORAGE_GEMINI_KEY) || getCookie(STORAGE_GEMINI_KEY) || (await idbGet(STORAGE_GEMINI_KEY)) || '').trim();
+        if (!d) d = (localStorage.getItem(STORAGE_TOKEN_KEY) || getCookie(STORAGE_TOKEN_KEY) || (await idbGet(STORAGE_TOKEN_KEY)) || '').trim();
+
+        if (g) {
+          try { localStorage.setItem(STORAGE_GEMINI_KEY, g); } catch (e) {}
+          setCookie(STORAGE_GEMINI_KEY, g);
+          idbSet(STORAGE_GEMINI_KEY, g);
+        }
+        if (d) {
+          try { localStorage.setItem(STORAGE_TOKEN_KEY, d); } catch (e) {}
+          setCookie(STORAGE_TOKEN_KEY, d);
+          idbSet(STORAGE_TOKEN_KEY, d);
+        }
+
+        const gInput = document.getElementById('input-gemini-key');
+        const dInput = document.getElementById('input-discogs-token');
+        if (gInput && g) gInput.value = g;
+        if (dInput && d) dInput.value = d;
+      } catch (e) {}
+
+      updateApiKeyDots();
+      syncKeysToUrlHash();
+    }
+
+    function toggleApiModal() {
+      const m = document.getElementById('api-modal');
+      if (!m) return;
+      const opening = m.classList.contains('hidden');
+      if (opening) {
+        const gInput = document.getElementById('input-gemini-key');
+        const dInput = document.getElementById('input-discogs-token');
+        if (gInput) gInput.value = getGeminiKey() === apiKey ? '' : getGeminiKey();
+        if (dInput) dInput.value = getDiscogsToken();
+        updateApiKeyDots();
+      }
+      m.classList.toggle('hidden');
+    }
+
+    function saveApiKeys() {
+      const g = (document.getElementById('input-gemini-key')?.value || '').trim();
+      const d = (document.getElementById('input-discogs-token')?.value || '').trim();
+
+      try {
+        if (g) localStorage.setItem(STORAGE_GEMINI_KEY, g);
+        else localStorage.removeItem(STORAGE_GEMINI_KEY);
+        if (d) localStorage.setItem(STORAGE_TOKEN_KEY, d);
+        else localStorage.removeItem(STORAGE_TOKEN_KEY);
+      } catch (e) {}
+
+      setCookie(STORAGE_GEMINI_KEY, g);
+      setCookie(STORAGE_TOKEN_KEY, d);
+      idbSet(STORAGE_GEMINI_KEY, g);
+      idbSet(STORAGE_TOKEN_KEY, d);
+
+      updateApiKeyDots();
+      syncKeysToUrlHash();
+      toggleApiModal();
+      showToast('API keys saved across storage & Home Screen manifest!');
+    }
+
+    function copyPermanentKeyLink() {
+      syncKeysToUrlHash();
+      if (copyTextSafe(window.location.href)) {
+        showToast('Copied permanent link with your keys attached!');
+      } else {
+        showToast('Could not copy link automatically.');
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // FRAMING MODE SELECTOR (DEFAULT: ALL AUTO)
+    // -------------------------------------------------------------------------
+    function setFrameMode(mode) {
+      frameMode = mode || 'all';
+      ['all', 'cover', 'label', 'barcode'].forEach(m => {
+        const btn = document.getElementById(`mode-${m}`);
+        if (!btn) return;
+        if (m === frameMode) {
+          btn.className = 'px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition';
+        }
+      });
+
+      const inner = document.getElementById('reticle-inner-guide');
+      const pill = document.getElementById('snap-pill-label');
+      if (inner) {
+        if (frameMode === 'label') {
+          inner.className = 'absolute inset-3 rounded-full border border-dashed border-amber-400/60 transition-all';
+        } else if (frameMode === 'barcode') {
+          inner.className = 'absolute inset-x-3 top-1/3 bottom-1/3 rounded-lg border border-dashed border-amber-400/60 transition-all';
+        } else {
+          inner.className = 'absolute inset-2.5 rounded-xl border border-dashed border-amber-400/45 transition-all';
+        }
+      }
+      if (pill) {
+        pill.textContent = frameMode === 'label'
+          ? 'TAP TO SNAP LABEL'
+          : frameMode === 'cover'
+            ? 'TAP TO SNAP COVER'
+            : frameMode === 'barcode'
+              ? 'TAP TO SNAP BARCODE'
+              : 'TAP SQUARE TO SNAP';
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // LIVE IN-APP CAMERA LENS (INLINE VIEWFINDER + TAP SQUARE TO SNAP)
+    // -------------------------------------------------------------------------
+    function isCameraStreamAlive() {
+      return Boolean(liveStream && liveStream.getVideoTracks().some(t => t.readyState === 'live'));
+    }
+
+    function updateLiveLensBadge(text, isReady = false) {
+      const label = document.getElementById('live-lens-label');
+      const icon = document.getElementById('live-lens-icon');
+      if (label) label.textContent = text;
+      if (icon) {
+        icon.className = isReady
+          ? 'fa-solid fa-circle text-emerald-400 text-[8px]'
+          : 'fa-solid fa-crosshairs text-amber-400';
+      }
+    }
+
+    async function startLiveCamera(userInitiated = false) {
+      if (liveCameraStarting) return;
+      if (isCameraStreamAlive()) {
+        const video = document.getElementById('live-video');
+        if (video && video.paused) video.play().catch(() => {});
+        updateLiveLensBadge('LIVE LENS READY', true);
+        return;
+      }
+
+      const video = document.getElementById('live-video');
+      const errBanner = document.getElementById('camera-error-banner');
+      const errMsg = document.getElementById('camera-error-msg');
+      const torchBtn = document.getElementById('btn-torch');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        updateLiveLensBadge('NO CAMERA API', false);
+        if (errBanner) errBanner.classList.remove('hidden');
+        if (errMsg) errMsg.textContent = 'Live camera requires HTTPS (GitHub Pages). Use Photo Library or Paste Screenshot below.';
+        return;
+      }
+
+      liveCameraStarting = true;
+      updateLiveLensBadge('OPENING LENS...', false);
+
+      try {
+        let stream;
+        try {
+          stream = await navigator.mediaDevices.getUserMedia({
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1280 },
+              height: { ideal: 1280 }
+            },
+            audio: false
+          });
+        } catch (firstErr) {
+          stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+        }
+
+        liveStream = stream;
+        liveTrack = stream.getVideoTracks()[0] || null;
+        if (video) {
+          video.srcObject = stream;
+          await video.play().catch(() => {});
+        }
+        if (errBanner) errBanner.classList.add('hidden');
+        updateLiveLensBadge('LIVE LENS READY', true);
+
+        // Check flashlight / torch capability
+        if (torchBtn && liveTrack && typeof liveTrack.getCapabilities === 'function') {
+          const caps = liveTrack.getCapabilities();
+          if (caps && caps.torch) torchBtn.classList.remove('hidden');
+          else torchBtn.classList.add('hidden');
+        }
+      } catch (err) {
+        updateLiveLensBadge('TAP TO ENABLE LENS', false);
+        if (errBanner) errBanner.classList.remove('hidden');
+        if (errMsg) {
+          errMsg.textContent = userInitiated
+            ? 'Camera permission blocked. On iPhone Safari, tap the page icon left of the URL -> Website Settings -> Camera -> Allow.'
+            : 'Tap Allow Camera to start the live rear viewfinder.';
+        }
+      } finally {
+        liveCameraStarting = false;
+      }
+    }
+
+    async function toggleCameraTorch(event) {
+      if (event) event.stopPropagation();
+      if (!liveTrack || typeof liveTrack.applyConstraints !== 'function') return;
+      try {
+        torchEnabled = !torchEnabled;
+        await liveTrack.applyConstraints({ advanced: [{ torch: torchEnabled }] });
+        const btn = document.getElementById('btn-torch');
+        if (btn) {
+          btn.classList.toggle('bg-amber-500', torchEnabled);
+          btn.classList.toggle('text-zinc-950', torchEnabled);
+          btn.classList.toggle('bg-black/65', !torchEnabled);
+          btn.classList.toggle('text-zinc-200', !torchEnabled);
+        }
+      } catch (e) {
+        torchEnabled = false;
+        showToast('Flashlight toggle not supported on this lens.');
+      }
+    }
+
+    function handleViewfinderTap(event) {
+      if (event && event.target && event.target.closest('button')) return;
+      if (!isCameraStreamAlive()) {
+        startLiveCamera(true);
+        return;
+      }
+      if (isSnapping) return;
+      snapCenterSquareFromVideo();
+    }
+
+    function snapCenterSquareFromVideo() {
+      const video = document.getElementById('live-video');
+      if (!video || !video.videoWidth || !video.videoHeight) {
+        showToast('Camera warming up — tap again in a second.');
+        return;
+      }
+
+      isSnapping = true;
+      const flash = document.getElementById('shutter-flash');
+      if (flash) {
+        flash.classList.remove('shutter-flash-active');
+        void flash.offsetWidth;
+        flash.classList.add('shutter-flash-active');
+      }
+
+      try {
+        const vw = video.videoWidth;
+        const vh = video.videoHeight;
+        // Crop the centered square (matching the on-screen focus frame) at 768x768 for fast shop uploads
+        const cropSize = Math.round(Math.min(vw, vh) * 0.78);
+        const sx = Math.round((vw - cropSize) / 2);
+        const sy = Math.round((vh - cropSize) / 2);
+        const outSize = Math.min(768, cropSize);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = outSize;
+        canvas.height = outSize;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(video, sx, sy, cropSize, cropSize, 0, 0, outSize, outSize);
+
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.78);
+        processCapturedDataUrl(dataUrl);
+      } catch (err) {
+        showToast('Could not capture frame — try again.');
+      } finally {
+        setTimeout(() => { isSnapping = false; }, 350);
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // PHOTO LIBRARY UPLOAD & CLIPBOARD SCREENSHOT PASTE
+    // -------------------------------------------------------------------------
+    function resizeImageFileToDataUrl(file, maxDim = 768) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read image file.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => reject(new Error('Invalid image file.'));
+          img.onload = () => {
+            let w = img.width;
+            let h = img.height;
+            if (w > maxDim || h > maxDim) {
+              const ratio = Math.min(maxDim / w, maxDim / h);
+              w = Math.round(w * ratio);
+              h = Math.round(h * ratio);
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(canvas.toDataURL('image/jpeg', 0.78));
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleImageUpload(event) {
+      const file = event?.target?.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await resizeImageFileToDataUrl(file, 768);
+        processCapturedDataUrl(dataUrl);
+      } catch (err) {
+        showToast(err?.message || 'Could not load image.');
+      } finally {
+        event.target.value = '';
+      }
+    }
+
+    async function pasteScreenshotFromClipboard() {
+      if (!navigator.clipboard || !navigator.clipboard.read) {
+        showToast('Tap inside the page and press Paste, or use Photo Library.');
+        return;
+      }
+      try {
+        const items = await navigator.clipboard.read();
+        for (const item of items) {
+          const imgType = item.types.find(t => t.startsWith('image/'));
+          if (imgType) {
+            const blob = await item.getType(imgType);
+            const dataUrl = await resizeImageFileToDataUrl(blob, 768);
+            processCapturedDataUrl(dataUrl);
+            showToast('Pasted screenshot!');
+            return;
+          }
+        }
+        showToast('No image found on clipboard. Copy a screenshot first.');
+      } catch (err) {
+        showToast('Clipboard paste blocked by browser — use Photo Library or Cmd/Ctrl+V.');
+      }
+    }
+
+    function processCapturedDataUrl(dataUrl) {
+      if (!dataUrl) return;
+      lastUploadedDataUrl = dataUrl;
+      const parts = dataUrl.split(',');
+      const mimeMatch = parts[0].match(/:(.*?);/);
+      lastUploadedMime = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+      lastUploadedBase64 = parts[1] || '';
+
+      const box = document.getElementById('preview-box');
+      const img = document.getElementById('preview-img');
+      if (img) img.src = dataUrl;
+      if (box) box.classList.remove('hidden');
+
+      analyzeCapturedImage(false);
+    }
+
+    // -------------------------------------------------------------------------
+    // GEMINI VISION SCANNER (ANTI-HALLUCINATION + COVER ART RECOGNITION)
+    // -------------------------------------------------------------------------
+    async function callGeminiVision(base64Data, mimeType, promptText) {
+      const key = getGeminiKey();
+      if (!key) throw new Error('Add your free Google Gemini API key in API Keys to scan photos.');
+
+      let lastErr = null;
+      for (const model of GEMINI_FALLBACK_MODELS) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: promptText },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }],
+            generationConfig: {
+              temperature: 0.1,
+              responseMimeType: 'application/json'
+            }
+          })
+        }, 12000);
+
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (text) return text;
+        }
+        lastErr = new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+      }
+      throw lastErr || new Error('Vision scan failed.');
+    }
+
+    function reanalyzeLastImage() {
+      if (!lastUploadedBase64) {
+        showToast('Take or choose a photo first.');
+        return;
+      }
+      analyzeCapturedImage(false);
+    }
+
+    function runVisualArtworkRecognition() {
+      if (!lastUploadedBase64) {
+        showToast('Take or choose a cover photo first.');
+        return;
+      }
+      analyzeCapturedImage(true);
+    }
+
+    async function analyzeCapturedImage(isVisualArtOnly = false) {
+      const statusEl = document.getElementById('scan-status');
+      const summaryEl = document.getElementById('scan-summary');
+      if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>${isVisualArtOnly ? 'Identifying cover artwork...' : 'Reading label, cover & catalog #...'}</span>`;
+      if (summaryEl) summaryEl.textContent = 'Checking text, catalog numbers, barcodes, and recognizable artwork...';
+
+      setGlobalStatus('loading', isVisualArtOnly ? 'Analyzing Cover Art...' : 'Scanning Vinyl Photo...', 'Reading text & catalog clues with anti-hallucination verification.');
+
+      const modeHint = frameMode === 'label'
+        ? 'Focus on the vinyl center label (artist, track titles, label name, catalog number).'
+        : frameMode === 'cover'
+          ? 'Focus on the record sleeve/cover art (artist, release title, label, or iconic recognizable cover).'
+          : frameMode === 'barcode'
+            ? 'Focus on reading the exact UPC/EAN barcode digits and catalog number.'
+            : 'Inspect everything visible at once: center label text, cover art, catalog numbers, label logos, and barcodes.';
+
+      const prompt = isVisualArtOnly
+        ? `You are a vinyl record expert. Identify this album/single cover art ONLY if you are genuinely confident you recognize it. STRICT ANTI-HALLUCINATION RULE: If it is an obscure or generic artwork-only label/sleeve you do not recognize with high certainty, do NOT guess or invent a record—set "confidence": "none" and leave query empty. Return JSON: {"artist":"","title":"","label":"","catno":"","barcode":"","query":"","phrases":[],"confidence":"high|medium|none","reason":""}`
+        : `You are an expert underground vinyl record scanner. ${modeHint}
+Strip useless rim/format noise like "33 RPM", "45 RPM", "STEREO", "SIDE A", "ALL RIGHTS RESERVED", "MADE IN", "BIEM/STEMRA".
+STRICT ANTI-HALLUCINATION RULE: If the image has NO readable text/catalog/barcode AND is artwork you do not recognize with high certainty, do NOT guess a random record! Instead set "confidence": "none", "query": "", and explain in "reason".
+Return strict JSON only:
+{"artist":"","title":"","label":"","catno":"","barcode":"","query":"best concise search string","phrases":["short useful clue phrases"],"confidence":"high|medium|low|none","reason":"brief note"}`;
+
+      try {
+        const rawText = await callGeminiVision(lastUploadedBase64, lastUploadedMime, prompt);
+        const cleaned = rawText.replace(/^```json\s*/i, '').replace(/```$/i, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        const confidence = (parsed.confidence || '').toLowerCase();
+        const bestQuery = (parsed.query || [parsed.artist, parsed.title, parsed.catno].filter(Boolean).join(' ') || parsed.barcode || '').trim();
+        lastScanMeta = {
+          artist: (parsed.artist || '').trim(),
+          title: (parsed.title || '').trim(),
+          label: (parsed.label || '').trim(),
+          catno: (parsed.catno || '').trim(),
+          barcode: (parsed.barcode || '').trim(),
+          confidence
+        };
+
+        if (!bestQuery || confidence === 'none') {
+          if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-300">Artwork Only — No Text to Match</span>`;
+          if (summaryEl) summaryEl.textContent = parsed.reason || 'No readable text or catalog number found. Tap Google Lens for visual image matching.';
+          setGlobalStatus('warn', 'Artwork Only — No Text to Match', 'Tap Google Lens to visually match this wordless label or sleeve.', 'google-lens');
+          renderClueChips([], '');
+          return;
+        }
+
+        if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span class="text-emerald-300">Read: ${escapeHtml(bestQuery)}</span>`;
+        if (summaryEl) summaryEl.textContent = parsed.reason || 'Clues extracted! Searching Discogs & instant streams now...';
+
+        const chips = [
+          parsed.catno,
+          parsed.barcode,
+          parsed.artist && parsed.title ? `${parsed.artist} ${parsed.title}` : '',
+          parsed.artist,
+          parsed.title,
+          parsed.label,
+          ...(Array.isArray(parsed.phrases) ? parsed.phrases : [])
+        ].filter(Boolean);
+
+        renderClueChips(chips, bestQuery);
+        document.getElementById('scout-query').value = bestQuery;
+        runAudioScout();
+      } catch (err) {
+        const msg = err?.message || 'Scan failed.';
+        if (statusEl) statusEl.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-400"></i><span class="text-red-300">Scan Failed</span>`;
+        if (summaryEl) summaryEl.textContent = msg;
+        setGlobalStatus('error', 'Photo Scan Failed', msg, 'retry-scan');
+      }
+    }
 
     // -------------------------------------------------------------------------
     // TRUE 1-TAP GOOGLE LENS (DIRECT MULTIPART IMAGE POST + SHARE FALLBACK)
