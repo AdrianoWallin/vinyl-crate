@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.3</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.8</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -230,6 +230,68 @@
   <!-- MAIN APP CONTAINER -->
   <main class="max-w-3xl mx-auto px-4 pt-4 space-y-5">
 
+    <!-- PRIMARY VIEW TABS: SCANNER VS. SEARCH HISTORY -->
+    <div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-zinc-900/90 border border-zinc-800 shadow">
+      <button
+        type="button"
+        id="tab-btn-scanner"
+        onclick="switchMainTab('scanner')"
+        class="py-2 px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 transition"
+      >
+        <i class="fa-solid fa-camera"></i>
+        <span>Scanner</span>
+      </button>
+      <button
+        type="button"
+        id="tab-btn-history"
+        onclick="switchMainTab('history')"
+        class="py-2 px-3 rounded-xl text-zinc-400 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition"
+      >
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <span>History</span>
+        <span id="history-tab-count" class="px-1.5 py-0.5 rounded-md bg-zinc-800 text-zinc-300 font-mono text-[10px] leading-none">0</span>
+      </button>
+    </div>
+
+    <!-- LIVE SCAN / SEARCH STATUS BANNER (SUCCESS / NO MATCH / FAILED) -->
+    <div id="global-status-banner" class="hidden rounded-2xl border p-3.5 shadow-lg transition-all">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="global-status-icon-wrap" class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border">
+            <i id="global-status-icon" class="fa-solid fa-circle-check text-base"></i>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span id="global-status-badge" class="px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider">SUCCESS</span>
+              <span id="global-status-title" class="text-xs font-bold text-white truncate">Match Found</span>
+            </div>
+            <p id="global-status-detail" class="text-[11px] text-zinc-300 mt-0.5 leading-snug"></p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            id="global-status-action"
+            onclick="handleGlobalStatusAction()"
+            class="hidden px-3 py-1.5 rounded-lg text-[11px] font-bold transition"
+          >
+            Retry
+          </button>
+          <button
+            type="button"
+            onclick="hideGlobalStatus()"
+            title="Dismiss"
+            class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-black/25 transition"
+          >
+            <i class="fa-solid fa-xmark text-xs"></i>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCANNER TAB PANEL -->
+    <div id="tab-panel-scanner" class="space-y-5">
+
     <!-- STEP 1: LIVE IN-APP CAMERA LENS & TAP-SQUARE-TO-SNAP -->
     <section id="drop-zone-card" class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg transition-colors">
       <div class="flex flex-wrap items-center justify-between gap-2">
@@ -237,11 +299,11 @@
           <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-400 font-mono text-[11px] font-bold">STEP 1</span>
           <h2 class="text-sm font-bold text-white">Point &amp; Tap Square to Scan</h2>
         </div>
-
-        <!-- Framing Mode Selector -->
+        <!-- Framing Mode Selector (Defaults to All-in-One Auto) -->
         <div class="inline-flex rounded-xl bg-zinc-950 p-1 border border-zinc-800 text-[11px] font-semibold">
-          <button type="button" onclick="setFrameMode('label')" id="mode-label" class="px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition">Center Label</button>
-          <button type="button" onclick="setFrameMode('cover')" id="mode-cover" class="px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition">Cover Art</button>
+          <button type="button" onclick="setFrameMode('all')" id="mode-all" class="px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition">All (Auto)</button>
+          <button type="button" onclick="setFrameMode('cover')" id="mode-cover" class="px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition">Cover</button>
+          <button type="button" onclick="setFrameMode('label')" id="mode-label" class="px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition">Label</button>
           <button type="button" onclick="setFrameMode('barcode')" id="mode-barcode" class="px-2.5 py-1 rounded-lg text-zinc-400 hover:text-white transition">Barcode</button>
         </div>
       </div>
@@ -293,7 +355,7 @@
         <div id="live-reticle-layer" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center p-6">
           <div
             id="focus-snap-square"
-            class="relative w-[68%] max-w-[245px] aspect-square rounded-2xl border-2 border-amber-400/50 bg-transparent transition-transform"
+            class="relative w-[68%] max-w-[245px] aspect-square rounded-2xl border-2 border-amber-400/50 bg-transparent transition-all"
           >
             <!-- 4 Crisp Focus Corner Brackets -->
             <span data-bracket class="absolute -top-0.5 -left-0.5 w-7 h-7 border-t-[3px] border-l-[3px] border-amber-400 rounded-tl-xl transition-colors"></span>
@@ -301,8 +363,8 @@
             <span data-bracket class="absolute -bottom-0.5 -left-0.5 w-7 h-7 border-b-[3px] border-l-[3px] border-amber-400 rounded-bl-xl transition-colors"></span>
             <span data-bracket class="absolute -bottom-0.5 -right-0.5 w-7 h-7 border-b-[3px] border-r-[3px] border-amber-400 rounded-br-xl transition-colors"></span>
 
-            <!-- Optional Inner Mode Guide (Center Label Circle / Barcode Band) -->
-            <span id="reticle-inner-guide" class="absolute inset-4 rounded-full border border-dashed border-amber-400/60 transition-all"></span>
+            <!-- Optional Inner Mode Guide (All Square / Center Label Circle / Barcode Band) -->
+            <span id="reticle-inner-guide" class="absolute inset-2.5 rounded-xl border border-dashed border-amber-400/45 transition-all"></span>
 
             <!-- Subtle Center Crosshair -->
             <span class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full bg-amber-400/80 ring-4 ring-amber-400/20"></span>
@@ -358,7 +420,7 @@
       <div id="preview-box" class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex flex-col sm:flex-row items-center gap-4">
         <div class="relative w-28 h-28 shrink-0 overflow-hidden bg-zinc-900 border border-zinc-700 rounded-xl flex items-center justify-center">
           <img id="preview-img" src="" alt="Captured record" class="w-full h-full object-cover" />
-          <div id="preview-frame-guide" class="pointer-events-none absolute inset-1.5 rounded-full border-2 border-dashed border-amber-400/70"></div>
+          <div id="preview-frame-guide" class="pointer-events-none absolute inset-1.5 rounded-lg border-2 border-dashed border-amber-400/60"></div>
         </div>
 
         <div class="flex-1 w-full space-y-2 text-center sm:text-left">
@@ -373,10 +435,6 @@
             <button type="button" onclick="reanalyzeLastImage()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-200 flex items-center gap-1.5">
               <i class="fa-solid fa-rotate-right text-amber-400"></i>
               <span>Re-Scan Photo</span>
-            </button>
-            <button type="button" id="btn-nano-enhance" onclick="enhanceRecordPhotoWithNanoBanana()" class="px-3 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-[11px] font-bold text-amber-300 flex items-center gap-1.5 transition">
-              <i class="fa-solid fa-wand-magic-sparkles text-amber-400"></i>
-              <span>De-Glare &amp; Restore</span>
             </button>
             <button type="button" onclick="runVisualArtworkRecognition()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-semibold text-sky-300 flex items-center gap-1.5">
               <i class="fa-solid fa-eye text-sky-400"></i>
@@ -500,7 +558,7 @@
             class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-[11px] font-bold text-sky-300 flex items-center gap-1.5 transition"
           >
             <i class="fa-solid fa-magnifying-glass-waveform"></i>
-            <span>Refresh Hunt</span>
+            <span>Hunt Web &amp; Green Dots</span>
           </button>
         </div>
 
@@ -513,101 +571,42 @@
             <span class="text-[11px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Instant Store &amp; Channel Audio</span>
             <h3 id="hub-query-title" class="text-base font-extrabold text-white mt-0.5">""</h3>
           </div>
-          <span class="text-[11px] font-mono text-zinc-400">Opens directly in new tab</span>
+          <span class="text-[11px] font-mono text-zinc-400 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+            <span>Green dot = match found</span>
+          </span>
         </div>
 
         <!-- Direct External Audio Preview Links -->
         <div id="store-links-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
       </div>
+    </section>
+    </div>
 
-      <!-- Nano Banana Vinyl Studio (Gemini 3.1 Flash Image) -->
-      <div class="rounded-2xl bg-zinc-900/90 border border-amber-500/30 p-4 sm:p-5 space-y-4 shadow-lg">
+    <!-- HISTORY TAB PANEL -->
+    <section id="tab-panel-history" class="hidden space-y-4">
+      <div class="rounded-2xl bg-zinc-900/90 border border-zinc-800 p-4 sm:p-5 space-y-4 shadow-lg">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <div class="w-8 h-8 rounded-lg bg-amber-500/15 border border-amber-500/40 flex items-center justify-center text-amber-400 shrink-0">
-              <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+              <i class="fa-solid fa-clock-rotate-left text-sm"></i>
             </div>
             <div>
-              <h3 class="text-sm font-bold text-white leading-tight">Nano Banana Vinyl Studio</h3>
-              <p class="text-[11px] font-mono text-zinc-400">Powered by gemini-3.1-flash-image</p>
+              <h2 class="text-sm font-bold text-white leading-tight">Search History</h2>
+              <p class="text-[11px] font-mono text-zinc-400">Shows whether each dig matched or failed &bull; Tap to re-open</p>
             </div>
           </div>
-
-          <!-- Aspect Ratio Selector -->
-          <div class="inline-flex rounded-xl bg-zinc-950 p-1 border border-zinc-800 text-[11px] font-semibold">
-            <button type="button" onclick="setNanoAspectRatio('1:1')" id="ratio-1-1" class="px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition">1:1</button>
-            <button type="button" onclick="setNanoAspectRatio('4:5')" id="ratio-4-5" class="px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition">4:5</button>
-            <button type="button" onclick="setNanoAspectRatio('9:16')" id="ratio-9-16" class="px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition">9:16</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
-            onclick="generateVinylStudioImage('card')"
-            class="w-full py-2.5 px-3.5 rounded-xl bg-amber-500 hover:bg-amber-400 active:scale-[0.99] text-zinc-950 font-extrabold text-xs flex items-center justify-center gap-2 shadow transition"
+            onclick="clearSearchHistory()"
+            id="btn-clear-history"
+            class="hidden px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-red-500/20 border border-zinc-700 hover:border-red-500/40 text-[11px] font-semibold text-zinc-300 hover:text-red-300 transition"
           >
-            <i class="fa-solid fa-id-card"></i>
-            <span>Generate Vinyl Collector Card</span>
-          </button>
-
-          <button
-            type="button"
-            onclick="generateVinylStudioImage('sleeve')"
-            class="w-full py-2.5 px-3.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:scale-[0.99] border border-zinc-700 text-amber-300 font-bold text-xs flex items-center justify-center gap-2 transition"
-          >
-            <i class="fa-solid fa-palette"></i>
-            <span>Design White-Label Sleeve Art</span>
+            Clear History
           </button>
         </div>
 
-        <!-- Loading State -->
-        <div id="nano-loading" class="hidden rounded-xl bg-zinc-950 border border-zinc-800 p-6 flex flex-col items-center justify-center gap-3 text-center">
-          <div class="w-10 h-10 rounded-full border-2 border-amber-500/30 border-t-amber-400 animate-spin"></div>
-          <div>
-            <div id="nano-loading-title" class="text-xs font-bold text-amber-400">Generating with Nano Banana...</div>
-            <div class="text-[11px] text-zinc-500 mt-0.5">Rendering artwork &amp; crisp vinyl typography</div>
-          </div>
-        </div>
-
-        <!-- Generated Image Result & Multi-Turn Refinement Bar -->
-        <div id="nano-result-box" class="hidden space-y-3">
-          <div class="relative rounded-xl overflow-hidden bg-zinc-950 border border-zinc-800 flex items-center justify-center">
-            <img id="nano-result-img" src="" alt="Generated Vinyl Artwork" class="w-full max-h-[460px] object-contain" />
-          </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <span class="text-[11px] font-mono text-emerald-400 flex items-center gap-1.5">
-              <i class="fa-solid fa-circle-check"></i>
-              <span>Ready to save or refine below</span>
-            </span>
-            <button
-              type="button"
-              onclick="downloadGeneratedNanoImage()"
-              class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-white flex items-center gap-1.5 transition"
-            >
-              <i class="fa-solid fa-download text-amber-400"></i>
-              <span>Save Image</span>
-            </button>
-          </div>
-
-          <!-- Multi-Turn Conversational Edit Input -->
-          <form onsubmit="refineNanoBananaImage(event)" class="flex gap-2 pt-1 border-t border-zinc-800/80">
-            <input
-              id="nano-refine-input"
-              type="text"
-              placeholder="Refine image (e.g., 'Make it 90s Chicago house flyer style' or 'Add 124 BPM')..."
-              class="flex-1 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-amber-500"
-            />
-            <button
-              type="submit"
-              class="px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/50 text-amber-300 font-bold text-xs flex items-center gap-1.5 shrink-0 transition"
-            >
-              <i class="fa-solid fa-sparkles"></i>
-              <span>Edit</span>
-            </button>
-          </form>
-        </div>
+        <div id="history-list" class="space-y-2"></div>
       </div>
     </section>
   </main>
@@ -619,30 +618,149 @@
     const STORAGE_TOKEN_KEY = 'waxdig_discogs_token_v1';
     const STORAGE_GEMINI_KEY = 'waxdig_gemini_key_v1';
     const STORAGE_SAVED_KEY = 'waxdig_saved_searches_v1';
+    const STORAGE_HISTORY_KEY = 'waxdig_search_history_v1';
+    // Prioritize fastest, lightest Gemini model first for snappy record-shop scans
     const GEMINI_FALLBACK_MODELS = [
-      'gemini-4-hydrogen',
-      'gemini-3.8-flash',
       'gemini-3.5-flash-lite',
-      'gemini-3-flash-preview'
+      'gemini-3.8-flash',
+      'gemini-3-flash-preview',
+      'gemini-4-hydrogen'
     ];
-    const GEMINI_IMAGE_MODEL = 'gemini-3.1-flash-image';
     const apiKey = ""; // Runtime-injected key when testing in Canvas Preview
 
-    let frameMode = 'label'; // 'label' | 'cover' | 'barcode'
+    let frameMode = 'all'; // 'all' | 'cover' | 'label' | 'barcode'
     let lastUploadedDataUrl = '';
     let lastUploadedBase64 = '';
     let lastUploadedMime = 'image/jpeg';
     let lastScanMeta = null; // { artist, title, label, catno }
     let deferredInstallPrompt = null;
-    let nanoBananaAspectRatio = '1:1';
-    let nanoBananaHistory = [];
-    let lastGeneratedImageUrl = '';
     let liveStream = null;
     let liveTrack = null;
     let liveCameraStarting = false;
     let torchEnabled = false;
     let isSnapping = false;
     let toastTimer = null;
+    let activeScoutRunId = 0;
+    let activeScoutController = null;
+    let globalStatusActionType = '';
+    let bracketFlashTimer = null;
+
+    // -------------------------------------------------------------------------
+    // GLOBAL SCAN / SEARCH STATUS INDICATOR (SUCCESS / NO MATCH / FAILED)
+    // -------------------------------------------------------------------------
+    function flashReticleStatus(state) {
+      const square = document.getElementById('focus-snap-square');
+      const brackets = document.querySelectorAll('[data-bracket]');
+      if (!square) return;
+
+      if (bracketFlashTimer) clearTimeout(bracketFlashTimer);
+
+      const borderClass = state === 'success'
+        ? 'border-emerald-400'
+        : (state === 'error' ? 'border-red-400' : 'border-amber-400');
+
+      brackets.forEach(b => {
+        b.classList.remove('border-amber-400', 'border-emerald-400', 'border-red-400');
+        b.classList.add(borderClass);
+      });
+
+      if (state === 'success' || state === 'error') {
+        bracketFlashTimer = setTimeout(() => {
+          brackets.forEach(b => {
+            b.classList.remove('border-emerald-400', 'border-red-400');
+            b.classList.add('border-amber-400');
+          });
+        }, 2400);
+      }
+    }
+
+    function setGlobalStatus(type, title, detail = '', actionType = '') {
+      const banner = document.getElementById('global-status-banner');
+      const iconWrap = document.getElementById('global-status-icon-wrap');
+      const icon = document.getElementById('global-status-icon');
+      const badge = document.getElementById('global-status-badge');
+      const titleEl = document.getElementById('global-status-title');
+      const detailEl = document.getElementById('global-status-detail');
+      const actionBtn = document.getElementById('global-status-action');
+      if (!banner) return;
+
+      globalStatusActionType = actionType || '';
+      banner.classList.remove('hidden');
+
+      const themes = {
+        loading: {
+          banner: 'bg-sky-950/50 border-sky-500/45',
+          iconWrap: 'bg-sky-500/15 border-sky-500/40 text-sky-400',
+          icon: 'fa-solid fa-circle-notch fa-spin text-base',
+          badge: 'bg-sky-500/20 text-sky-300',
+          badgeText: 'WORKING',
+          action: 'bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 border border-sky-500/40'
+        },
+        success: {
+          banner: 'bg-emerald-950/55 border-emerald-500/55',
+          iconWrap: 'bg-emerald-500/20 border-emerald-500/50 text-emerald-400',
+          icon: 'fa-solid fa-circle-check text-base',
+          badge: 'bg-emerald-500/25 text-emerald-300',
+          badgeText: 'SUCCESS',
+          action: 'bg-emerald-500 hover:bg-emerald-400 text-zinc-950'
+        },
+        warn: {
+          banner: 'bg-amber-950/50 border-amber-500/50',
+          iconWrap: 'bg-amber-500/20 border-amber-500/45 text-amber-400',
+          icon: 'fa-solid fa-circle-exclamation text-base',
+          badge: 'bg-amber-500/25 text-amber-300',
+          badgeText: 'NO MATCH',
+          action: 'bg-amber-500 hover:bg-amber-400 text-zinc-950'
+        },
+        error: {
+          banner: 'bg-red-950/60 border-red-500/55',
+          iconWrap: 'bg-red-500/20 border-red-500/50 text-red-400',
+          icon: 'fa-solid fa-circle-xmark text-base',
+          badge: 'bg-red-500/25 text-red-300',
+          badgeText: 'FAILED',
+          action: 'bg-red-500 hover:bg-red-400 text-white'
+        }
+      };
+
+      const t = themes[type] || themes.loading;
+      banner.className = `rounded-2xl border p-3.5 shadow-lg transition-all ${t.banner}`;
+      if (iconWrap) iconWrap.className = `w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border ${t.iconWrap}`;
+      if (icon) icon.className = t.icon;
+      if (badge) {
+        badge.className = `px-1.5 py-0.5 rounded text-[10px] font-mono font-extrabold uppercase tracking-wider ${t.badge}`;
+        badge.textContent = t.badgeText;
+      }
+      if (titleEl) titleEl.textContent = title || '';
+      if (detailEl) detailEl.textContent = detail || '';
+
+      if (actionBtn) {
+        if (actionType) {
+          actionBtn.className = `px-3 py-1.5 rounded-lg text-[11px] font-bold transition ${t.action}`;
+          actionBtn.textContent = actionType === 'keys' ? 'API Keys' : 'Retry';
+          actionBtn.classList.remove('hidden');
+        } else {
+          actionBtn.classList.add('hidden');
+        }
+      }
+
+      if (type === 'success') flashReticleStatus('success');
+      else if (type === 'error') flashReticleStatus('error');
+    }
+
+    function hideGlobalStatus() {
+      const banner = document.getElementById('global-status-banner');
+      if (banner) banner.classList.add('hidden');
+    }
+
+    function handleGlobalStatusAction() {
+      if (globalStatusActionType === 'rescan') {
+        reanalyzeLastImage();
+      } else if (globalStatusActionType === 'retry-search') {
+        runAudioScout();
+      } else if (globalStatusActionType === 'keys') {
+        toggleApiModal();
+      }
+    }
 
     // -------------------------------------------------------------------------
     // CORE UTILITIES, PERSISTENT STORAGE, MODALS & PWA SETUP
@@ -839,7 +957,7 @@
 
     function setFrameMode(mode) {
       frameMode = mode;
-      ['label', 'cover', 'barcode'].forEach(m => {
+      ['all', 'cover', 'label', 'barcode'].forEach(m => {
         const btn = document.getElementById(`mode-${m}`);
         if (!btn) return;
         btn.className = m === mode
@@ -854,14 +972,16 @@
           innerGuide.className = 'absolute inset-4 rounded-full border border-dashed border-amber-400/60 transition-all';
         } else if (mode === 'barcode') {
           innerGuide.className = 'absolute inset-x-3 top-1/3 bottom-1/3 rounded-lg border border-dashed border-sky-400/75 transition-all';
+        } else if (mode === 'cover') {
+          innerGuide.className = 'absolute inset-2 rounded-xl border border-dashed border-sky-400/60 transition-all';
         } else {
-          innerGuide.className = 'absolute inset-2 rounded-xl border border-dashed border-amber-400/45 transition-all';
+          innerGuide.className = 'absolute inset-2.5 rounded-xl border border-dashed border-amber-400/45 transition-all';
         }
       }
       if (previewGuide) {
         previewGuide.className = mode === 'label'
           ? 'pointer-events-none absolute inset-1.5 rounded-full border-2 border-dashed border-amber-400/70'
-          : 'pointer-events-none absolute inset-1.5 rounded-lg border-2 border-dashed border-amber-400/70';
+          : 'pointer-events-none absolute inset-1.5 rounded-lg border-2 border-dashed border-amber-400/60';
       }
     }
 
@@ -869,18 +989,30 @@
       return getPersistentValue(STORAGE_GEMINI_KEY) || (typeof apiKey === 'string' ? apiKey.trim() : '');
     }
 
-    async function fetchWithBackoff(url, options, maxRetries = 3) {
-      let delay = 1000;
-      for (let attempt = 0; attempt <= maxRetries; attempt++) {
-        const response = await fetch(url, options);
-        if (response.status !== 429 && response.status !== 503) {
-          return response;
+    /**
+     * Fetch wrapper with a strict timeout and optional external AbortSignal so
+     * flaky record-shop cellular connections never leave WaxDig spinning forever.
+     */
+    async function fetchWithTimeout(url, options = {}, timeoutMs = 9000, externalSignal = null) {
+      const controller = new AbortController();
+      const onExternalAbort = () => controller.abort();
+
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          controller.abort();
+        } else {
+          externalSignal.addEventListener('abort', onExternalAbort, { once: true });
         }
-        if (attempt === maxRetries) {
-          return response;
+      }
+
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(url, { ...options, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+        if (externalSignal) {
+          externalSignal.removeEventListener('abort', onExternalAbort);
         }
-        await new Promise(resolve => setTimeout(resolve, delay));
-        delay *= 2;
       }
     }
 
@@ -901,8 +1033,6 @@
       const icon = document.getElementById('live-lens-icon');
       const label = document.getElementById('live-lens-label');
 
-      // If the granted camera stream is still alive after returning from YouTube,
-      // simply resume playback WITHOUT calling getUserMedia() again!
       if (isCameraStreamAlive() && video) {
         if (video.srcObject !== liveStream) {
           video.srcObject = liveStream;
@@ -915,7 +1045,6 @@
         return;
       }
 
-      // Only request a fresh stream if we don't have an active one
       await startLiveCamera(isUserGesture);
     }
 
@@ -937,7 +1066,6 @@
         return;
       }
 
-      // Avoid double-prompting if stream is already live
       if (isCameraStreamAlive()) {
         await resumeOrStartLiveCamera(isUserGesture);
         return;
@@ -974,7 +1102,6 @@
           };
         }
 
-        // Strictly muted & inline so iOS renders the live lens right inside the box
         video.playsInline = true;
         video.muted = true;
         video.autoplay = true;
@@ -1011,7 +1138,6 @@
         if (icon) icon.className = 'fa-solid fa-crosshairs text-emerald-400';
         if (label) label.textContent = 'SCANNER READY';
 
-        // Enable continuous autofocus & torch button if hardware supports it
         if (liveTrack && typeof liveTrack.getCapabilities === 'function') {
           const caps = liveTrack.getCapabilities();
           if (caps.torch && torchBtn) {
@@ -1059,7 +1185,6 @@
       if (event) event.stopPropagation();
       const video = document.getElementById('live-video');
 
-      // If the lens isn't actively streaming yet, wake it up immediately
       if (!isCameraStreamAlive() || !video || !video.videoWidth || !video.videoHeight) {
         await resumeOrStartLiveCamera(true);
         return;
@@ -1111,14 +1236,12 @@
         }
         if (pillLabel) pillLabel.textContent = 'ANALYZING...';
 
-        // Trigger crisp shutter flash animation
         if (flashEl) {
           flashEl.classList.remove('shutter-flash-active');
           void flashEl.offsetWidth;
           flashEl.classList.add('shutter-flash-active');
         }
 
-        // Map the exact on-screen square focus reticle onto the raw camera frame
         const vRect = video.getBoundingClientRect();
         const sRect = squareEl.getBoundingClientRect();
         const vidW = video.videoWidth;
@@ -1135,14 +1258,14 @@
         const cropW = Math.min(vidW - cropX, Math.round(sRect.width / scale));
         const cropH = Math.min(vidH - cropY, Math.round(sRect.height / scale));
 
-        const outSize = Math.min(1280, Math.max(cropW, cropH, 640));
+        const outSize = Math.min(768, Math.max(cropW, cropH, 512));
         const outCanvas = document.createElement('canvas');
         outCanvas.width = outSize;
         outCanvas.height = outSize;
         const ctx = outCanvas.getContext('2d');
         ctx.drawImage(video, cropX, cropY, cropW, cropH, 0, 0, outSize, outSize);
 
-        const dataUrl = outCanvas.toDataURL('image/jpeg', 0.9);
+        const dataUrl = outCanvas.toDataURL('image/jpeg', 0.78);
         lastUploadedDataUrl = dataUrl;
         lastUploadedBase64 = dataUrl.split(',')[1];
         lastUploadedMime = 'image/jpeg';
@@ -1155,6 +1278,7 @@
         showToast('Snapped! Analyzing record...');
         await analyzeRecordImage();
       } catch (err) {
+        setGlobalStatus('error', 'Capture Failed', 'Could not grab frame from lens—tap the square to try again.');
         showToast('Could not capture frame—tap the square again.');
       } finally {
         if (pillLabel) pillLabel.textContent = 'TAP SQUARE TO SNAP';
@@ -1179,7 +1303,7 @@
           el.src = rawDataUrl;
         });
 
-        const maxDim = 1280;
+        const maxDim = 768;
         let targetW = img.naturalWidth || img.width;
         let targetH = img.naturalHeight || img.height;
         if (targetW > maxDim || targetH > maxDim) {
@@ -1198,7 +1322,7 @@
         const ctx = canvas.getContext('2d');
         ctx.drawImage(img, 0, 0, targetW, targetH);
 
-        const compressedUrl = canvas.toDataURL('image/jpeg', 0.88);
+        const compressedUrl = canvas.toDataURL('image/jpeg', 0.78);
         lastUploadedDataUrl = compressedUrl;
         lastUploadedBase64 = compressedUrl.split(',')[1];
         lastUploadedMime = 'image/jpeg';
@@ -1210,6 +1334,7 @@
 
         await analyzeRecordImage();
       } catch (err) {
+        setGlobalStatus('error', 'Image Load Failed', 'Could not read that image file. Try snapping or picking another photo.');
         showToast('Could not process that image. Please try again.');
       }
     }
@@ -1318,7 +1443,9 @@
     async function analyzeRecordImage() {
       const statusEl = document.getElementById('scan-status');
       const summaryEl = document.getElementById('scan-summary');
-      statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Reading record (${frameMode})...</span>`;
+      const modeLabel = frameMode === 'all' ? 'label, cover art & barcode' : frameMode;
+      statusEl.innerHTML = `<i class="fa-solid fa-circle-notch fa-spin"></i><span>Scanning ${modeLabel}...</span>`;
+      setGlobalStatus('loading', 'Scanning Photo...', `Reading ${modeLabel} from your image...`);
 
       const imgEl = document.getElementById('preview-img');
       const barcode = await tryNativeBarcodeScan(imgEl);
@@ -1334,8 +1461,9 @@
       }
 
       const activeKey = getActiveGeminiKey();
-      const prompt = frameMode === 'cover'
-        ? `You are an expert underground house, deep house, disco, and electronic vinyl record digger with encyclopedic visual memory of album covers and 12" sleeves.
+      let prompt;
+      if (frameMode === 'cover') {
+        prompt = `You are an expert underground house, deep house, disco, and electronic vinyl record digger with encyclopedic visual memory of album covers and 12" sleeves.
 Examine this photo or screenshot of a vinyl cover carefully:
 1. Extract the exact Artist, Release/Track Title, Record Label, and Catalog Number.
 2. EVEN IF THERE ARE NO WORDS, visually recognize the cover artwork and identify the Artist, Release Title, and Record Label.
@@ -1350,8 +1478,9 @@ Return ONLY valid JSON:
   "catno": "Catalog number like CAT-014 or empty string",
   "all_words": ["Artist - Title", "Cat#", "Label", "Track Name"],
   "summary": "1-sentence description identifying the cover art, artist, release, and label"
-}`
-        : `You are an expert underground house & electronic vinyl record digger. Examine this photo or screenshot of a vinyl center label or sleeve (${frameMode}).
+}`;
+      } else if (frameMode === 'label') {
+        prompt = `You are an expert underground house & electronic vinyl record digger. Examine this photo or screenshot of a vinyl center label.
 Extract the Artist, Release/Track Title, Record Label, and Catalog Number (cat# is often printed in small font like "ABC 012" or "XYZ-004").
 IMPORTANT: Keep "full_text_query" SHORT and CLEAN (only the 2 to 5 strongest identifying words: Artist + Title, or Label + Cat#). Strictly EXCLUDE noise words like "33 1/3 RPM", "45 RPM", "STEREO", "Side A/B", "A1/B1", "Produced by", "All rights reserved", or phone UI text—those break Discogs API search!
 
@@ -1363,8 +1492,26 @@ Return ONLY valid JSON:
   "label": "Record label name or empty string",
   "catno": "Catalog number or empty string",
   "all_words": ["Artist - Title", "Cat#", "Label", "Track 1", "Track 2"],
-  "summary": "1-sentence description of what was read on the label/cover"
+  "summary": "1-sentence description of what was read on the center label"
 }`;
+      } else {
+        prompt = `You are an expert underground house, deep house, disco, and electronic vinyl record digger with encyclopedic knowledge of BOTH vinyl center labels AND album/12" cover artwork.
+Automatically detect what is in this photo or screenshot (it could be a vinyl center label, front/back cover art with or without text, a white label, a sleeve spine, or a barcode) and analyze EVERYTHING at once:
+1. Read ALL printed text, artist names, track titles, record label logos, barcodes, and catalog numbers (like "CAT-014" or "XYZ 002").
+2. SIMULTANEOUSLY use visual recognition on any cover artwork, photography, illustration, color scheme, or center-label design—even if there are NO words printed at all.
+3. IMPORTANT: Keep "full_text_query" SHORT and CLEAN (the 2 to 5 strongest identifying words: Artist + Title, or Label + Cat#). Strictly EXCLUDE noise words like "33 1/3 RPM", "45 RPM", "STEREO", "Side A/B", "12 inch", "Produced by", "All rights reserved", or phone screenshot UI text—those break Discogs search!
+
+Return ONLY valid JSON:
+{
+  "full_text_query": "Short clean Artist Title or Label Cat# (2-5 words max)",
+  "artist": "Artist name or empty string",
+  "title": "Release or main track title or empty string",
+  "label": "Record label name or empty string",
+  "catno": "Catalog number or barcode or empty string",
+  "all_words": ["Artist - Title", "Cat#", "Label", "Track Name"],
+  "summary": "1-sentence summary stating whether you saw a center label, cover art, or barcode and what release you identified"
+}`;
+      }
 
       try {
         const parsed = await callGeminiVisionWithFallback(activeKey, prompt, lastUploadedMime, lastUploadedBase64);
@@ -1398,17 +1545,20 @@ Return ONLY valid JSON:
           await runAudioScout();
           document.getElementById('audio-hub').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
+          setGlobalStatus('warn', 'Could Not Read Record', 'No clear text or artwork recognized. Try moving closer or tapping Retry.', 'rescan');
           showToast('No text or match found — try "Identify Cover Art (AI)".');
         }
       } catch (err) {
-        const msg = err.message || '';
+        const msg = err.message || 'Unknown error';
         if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
           statusEl.innerHTML = `<i class="fa-solid fa-key text-amber-400"></i><span class="text-amber-400">Gemini API Key Required</span>`;
           summaryEl.textContent = 'Paste your free Google AI Studio key in the popup to unlock AI label & cover art reading.';
+          setGlobalStatus('error', 'Scan Failed — Missing Gemini Key', 'Add your free Google Gemini API key to scan photos.', 'keys');
           toggleApiModal();
         } else {
-          statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">Vision Scan Issue</span>`;
-          summaryEl.textContent = `${msg}. Check your Gemini key in "API Keys" or try again in a moment.`;
+          statusEl.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-400"></i><span class="text-red-400">Vision Scan Failed</span>`;
+          summaryEl.textContent = `${msg}. Tap Retry or check your signal / API Keys.`;
+          setGlobalStatus('error', 'Photo Scan Failed', msg, 'rescan');
         }
         if (barcode) {
           document.getElementById('scout-query').value = barcode;
@@ -1423,7 +1573,7 @@ Return ONLY valid JSON:
       for (const modelName of GEMINI_FALLBACK_MODELS) {
         try {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(keyToUse)}`;
-          const response = await fetch(endpoint, {
+          const response = await fetchWithTimeout(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -1438,7 +1588,7 @@ Return ONLY valid JSON:
                 responseMimeType: 'application/json'
               }
             })
-          });
+          }, 12000);
 
           const data = await response.json();
           if (!response.ok) {
@@ -1454,7 +1604,9 @@ Return ONLY valid JSON:
           const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
           return JSON.parse(cleanedJson);
         } catch (err) {
-          lastError = err;
+          lastError = err && err.name === 'AbortError'
+            ? new Error('Weak connection timed out—try again')
+            : err;
           if (/API key not valid|API_KEY_INVALID|unregistered callers|permission/i.test(err.message || '')) {
             throw err;
           }
@@ -1462,268 +1614,6 @@ Return ONLY valid JSON:
       }
 
       throw lastError || new Error('Gemini Vision could not process this photo');
-    }
-
-    // -------------------------------------------------------------------------
-    // NANO BANANA (GEMINI 3.1 FLASH IMAGE): DE-GLARE, COLLECTOR CARDS & EDITS
-    // -------------------------------------------------------------------------
-    async function enhanceRecordPhotoWithNanoBanana() {
-      if (!lastUploadedBase64) {
-        showToast('Take, paste, or choose a record photo first.');
-        return;
-      }
-
-      const activeKey = getActiveGeminiKey();
-      const statusEl = document.getElementById('scan-status');
-      const summaryEl = document.getElementById('scan-summary');
-      const btn = document.getElementById('btn-nano-enhance');
-
-      if (btn) btn.disabled = true;
-      statusEl.innerHTML = `<i class="fa-solid fa-wand-magic-sparkles fa-spin text-amber-400"></i><span class="text-amber-400">Nano Banana de-glaring &amp; restoring photo...</span>`;
-      summaryEl.textContent = 'Removing plastic sleeve reflections, balancing dim shop lighting, and sharpening label typography...';
-
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
-        const payload = {
-          contents: [{
-            role: 'user',
-            parts: [
-              {
-                text: `Restore and enhance this vinyl record photo (${frameMode}) into a clean, sharp, studio-lit top-down scan. Remove harsh plastic outer-sleeve glare, reflections, shadows, and hand fingers if possible, straighten the perspective, and make all printed text, artist names, tracklists, and catalog numbers crisp and legible without inventing or altering any existing words or numbers.`
-              },
-              {
-                inlineData: {
-                  mimeType: lastUploadedMime,
-                  data: lastUploadedBase64
-                }
-              }
-            ]
-          }],
-          generationConfig: {
-            responseModalities: ['TEXT', 'IMAGE']
-          }
-        };
-
-        const response = await fetchWithBackoff(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result?.error?.message || `HTTP ${response.status}`);
-        }
-
-        const imagePart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
-        if (!imagePart) {
-          throw new Error('Nano Banana did not return an enhanced image.');
-        }
-
-        const restoredMime = imagePart.inlineData.mimeType || 'image/png';
-        const restoredBase64 = imagePart.inlineData.data;
-        const restoredDataUrl = `data:${restoredMime};base64,${restoredBase64}`;
-
-        lastUploadedMime = restoredMime;
-        lastUploadedBase64 = restoredBase64;
-        lastUploadedDataUrl = restoredDataUrl;
-
-        const previewImg = document.getElementById('preview-img');
-        if (previewImg) previewImg.src = restoredDataUrl;
-
-        showToast('Photo restored & de-glared! Re-scanning text...');
-        await analyzeRecordImage();
-      } catch (err) {
-        const msg = err.message || 'Could not enhance photo.';
-        if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
-          statusEl.innerHTML = `<i class="fa-solid fa-key text-amber-400"></i><span class="text-amber-400">Gemini API Key Required</span>`;
-          summaryEl.textContent = 'Add your Google AI Studio key in "API Keys" to use Nano Banana De-Glare & Restore.';
-          toggleApiModal();
-        } else {
-          statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">De-Glare Issue</span>`;
-          summaryEl.textContent = msg;
-        }
-      } finally {
-        if (btn) btn.disabled = false;
-      }
-    }
-
-    function setNanoAspectRatio(ratio) {
-      nanoBananaAspectRatio = ratio;
-      const map = { '1:1': 'ratio-1-1', '4:5': 'ratio-4-5', '9:16': 'ratio-9-16' };
-      Object.entries(map).forEach(([r, id]) => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        if (r === ratio) {
-          el.className = 'px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 font-bold transition';
-        } else {
-          el.className = 'px-2 py-1 rounded-lg text-zinc-400 hover:text-white transition';
-        }
-      });
-    }
-
-    async function generateVinylStudioImage(mode) {
-      const query = (document.getElementById('scout-query')?.value || '').trim();
-      if (!query) {
-        showToast('Scan or enter a record search first.');
-        return;
-      }
-
-      const activeKey = getActiveGeminiKey();
-      const loadingEl = document.getElementById('nano-loading');
-      const loadingTitle = document.getElementById('nano-loading-title');
-      const resultBox = document.getElementById('nano-result-box');
-
-      loadingEl.classList.remove('hidden');
-      resultBox.classList.add('hidden');
-      loadingTitle.textContent = mode === 'card'
-        ? 'Researching release & designing Vinyl Collector Card...'
-        : 'Designing bespoke 12" White-Label Sleeve Artwork...';
-
-      const promptText = mode === 'card'
-        ? `Research the vinyl record "${query}" using Google Search and create a sleek, high-contrast underground house music Vinyl Collector Info Card poster. Include crisp, perfectly legible typography displaying the Artist, Release Title, Record Label, Catalog Number, Year/Country, and Genre/Vibe tags on a dark obsidian and warm amber editorial layout with a realistic vinyl record peeking out of a sleeve.`
-        : `Design an iconic, gallery-grade 12-inch underground house & deep electronic vinyl record sleeve artwork for "${query}". Include stylish, perfectly legible minimal sleeve typography with the title "${query}", subtle matte cardboard paper texture, and authentic underground club record-label aesthetic.`;
-
-      const userParts = [{ text: promptText }];
-      if (lastUploadedBase64) {
-        userParts.push({
-          inlineData: {
-            mimeType: lastUploadedMime,
-            data: lastUploadedBase64
-          }
-        });
-      }
-
-      const firstUserTurn = { role: 'user', parts: userParts };
-      const payload = {
-        contents: [firstUserTurn],
-        generationConfig: {
-          responseModalities: ['IMAGE'],
-          imageConfig: { aspectRatio: nanoBananaAspectRatio }
-        }
-      };
-
-      if (mode === 'card') {
-        payload.tools = [{ google_search: {} }];
-      }
-
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
-        const response = await fetchWithBackoff(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result?.error?.message || `HTTP ${response.status}`);
-        }
-
-        const modelContent = result?.candidates?.[0]?.content;
-        const imagePart = modelContent?.parts?.find(p => p.inlineData);
-        if (!imagePart) {
-          throw new Error('No image was returned by Nano Banana.');
-        }
-
-        nanoBananaHistory = [firstUserTurn, modelContent];
-        lastGeneratedImageUrl = `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`;
-
-        document.getElementById('nano-result-img').src = lastGeneratedImageUrl;
-        resultBox.classList.remove('hidden');
-        showToast('Vinyl artwork generated with Nano Banana!');
-      } catch (err) {
-        const msg = err.message || 'Image generation failed.';
-        if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
-          showToast('Add your Google AI Studio key in API Keys to use Nano Banana.');
-          toggleApiModal();
-        } else {
-          showToast(`Nano Banana error: ${msg}`);
-        }
-      } finally {
-        loadingEl.classList.add('hidden');
-      }
-    }
-
-    async function refineNanoBananaImage(event) {
-      if (event) event.preventDefault();
-      const input = document.getElementById('nano-refine-input');
-      const instruction = (input?.value || '').trim();
-      if (!instruction) {
-        showToast('Type an edit instruction first.');
-        return;
-      }
-      if (!nanoBananaHistory.length) {
-        showToast('Generate a Vinyl Collector Card or Sleeve Art first.');
-        return;
-      }
-
-      const activeKey = getActiveGeminiKey();
-      const loadingEl = document.getElementById('nano-loading');
-      const loadingTitle = document.getElementById('nano-loading-title');
-      const resultBox = document.getElementById('nano-result-box');
-
-      loadingEl.classList.remove('hidden');
-      resultBox.classList.add('hidden');
-      loadingTitle.textContent = `Refining image: "${instruction}"...`;
-
-      const nextTurn = { role: 'user', parts: [{ text: instruction }] };
-      const updatedHistory = [...nanoBananaHistory, nextTurn];
-
-      try {
-        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_IMAGE_MODEL}:generateContent?key=${encodeURIComponent(activeKey)}`;
-        const response = await fetchWithBackoff(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: updatedHistory,
-            generationConfig: {
-              responseModalities: ['IMAGE'],
-              imageConfig: { aspectRatio: nanoBananaAspectRatio }
-            }
-          })
-        });
-
-        const result = await response.json();
-        if (!response.ok) {
-          throw new Error(result?.error?.message || `HTTP ${response.status}`);
-        }
-
-        const modelContent = result?.candidates?.[0]?.content;
-        const imagePart = modelContent?.parts?.find(p => p.inlineData);
-        if (!imagePart) {
-          throw new Error('Could not refine image.');
-        }
-
-        nanoBananaHistory = [...updatedHistory, modelContent];
-        lastGeneratedImageUrl = `data:${imagePart.inlineData.mimeType || 'image/png'};base64,${imagePart.inlineData.data}`;
-
-        document.getElementById('nano-result-img').src = lastGeneratedImageUrl;
-        if (input) input.value = '';
-        resultBox.classList.remove('hidden');
-        showToast('Image updated!');
-      } catch (err) {
-        resultBox.classList.remove('hidden');
-        showToast(`Edit failed: ${err.message || 'Try again.'}`);
-      } finally {
-        loadingEl.classList.add('hidden');
-      }
-    }
-
-    function downloadGeneratedNanoImage() {
-      if (!lastGeneratedImageUrl) return;
-      const slug = (document.getElementById('scout-query')?.value || 'waxdig-vinyl')
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')
-        .replace(/^-|-$/g, '')
-        .slice(0, 40) || 'waxdig-vinyl';
-      const a = document.createElement('a');
-      a.href = lastGeneratedImageUrl;
-      a.download = `${slug}-waxdig.png`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      showToast('Artwork downloaded!');
     }
 
     async function sharePhotoForGoogleLens() {
@@ -1765,6 +1655,7 @@ Return ONLY valid JSON:
       const statusEl = document.getElementById('scan-status');
       const summaryEl = document.getElementById('scan-summary');
       statusEl.innerHTML = `<i class="fa-solid fa-eye fa-beat text-sky-400"></i><span class="text-sky-400">Identifying cover artwork visually...</span>`;
+      setGlobalStatus('loading', 'Identifying Cover Art...', 'Running visual recognition on the artwork...');
 
       const artPrompt = `You are a vinyl record visual recognition specialist (like Shazam for album covers and center labels).
 Look closely at the artwork, photography, typography, colors, illustration, or label logo in this image or screenshot—even if there are ZERO words printed on it.
@@ -1801,17 +1692,20 @@ Return ONLY valid JSON:
           await runAudioScout();
           document.getElementById('audio-hub').scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
+          setGlobalStatus('warn', 'Artwork Not Recognized', 'Try cropping closer to the cover or using Google Lens.', 'rescan');
           showToast('Could not identify artwork — try cropping closer to the cover.');
         }
       } catch (err) {
-        const msg = err.message || '';
+        const msg = err.message || 'Unknown error';
         if (/API key|API_KEY_INVALID|unregistered callers|403|400/i.test(msg) && !activeKey) {
           statusEl.innerHTML = `<i class="fa-solid fa-key text-amber-400"></i><span class="text-amber-400">Gemini API Key Required</span>`;
           summaryEl.textContent = 'Paste your free Google AI Studio key in the popup to unlock AI cover art recognition.';
+          setGlobalStatus('error', 'Artwork Scan Failed — Missing Key', 'Add your free Google Gemini API key first.', 'keys');
           toggleApiModal();
         } else {
-          statusEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-amber-400"></i><span class="text-amber-400">Artwork Match Error</span>`;
+          statusEl.innerHTML = `<i class="fa-solid fa-circle-xmark text-red-400"></i><span class="text-red-400">Artwork Match Failed</span>`;
           summaryEl.textContent = msg;
+          setGlobalStatus('error', 'Artwork Scan Failed', msg, 'rescan');
         }
       }
     }
@@ -1870,6 +1764,7 @@ Return ONLY valid JSON:
       document.getElementById('scout-query').value = '';
       document.getElementById('clue-chips').classList.add('hidden');
       document.getElementById('audio-hub').classList.add('hidden');
+      hideGlobalStatus();
       updateSaveButtonState();
     }
 
@@ -1976,6 +1871,204 @@ Return ONLY valid JSON:
     }
 
     // -------------------------------------------------------------------------
+    // MAIN TABS & SEARCH HISTORY (WITH SUCCESS / NO MATCH / FAILED STATUS)
+    // -------------------------------------------------------------------------
+    function switchMainTab(tabName) {
+      const isHistory = tabName === 'history';
+      const scannerPanel = document.getElementById('tab-panel-scanner');
+      const historyPanel = document.getElementById('tab-panel-history');
+      const scannerBtn = document.getElementById('tab-btn-scanner');
+      const historyBtn = document.getElementById('tab-btn-history');
+      const historyCountBadge = document.getElementById('history-tab-count');
+
+      if (scannerPanel) scannerPanel.classList.toggle('hidden', isHistory);
+      if (historyPanel) historyPanel.classList.toggle('hidden', !isHistory);
+
+      if (scannerBtn) {
+        scannerBtn.className = isHistory
+          ? 'py-2 px-3 rounded-xl text-zinc-400 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition'
+          : 'py-2 px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 transition';
+      }
+      if (historyBtn) {
+        historyBtn.className = isHistory
+          ? 'py-2 px-3 rounded-xl bg-amber-500 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 transition'
+          : 'py-2 px-3 rounded-xl text-zinc-400 hover:text-white font-bold text-xs flex items-center justify-center gap-2 transition';
+      }
+      if (historyCountBadge) {
+        historyCountBadge.className = isHistory
+          ? 'px-1.5 py-0.5 rounded-md bg-zinc-950/25 text-zinc-950 font-mono text-[10px] leading-none font-bold'
+          : 'px-1.5 py-0.5 rounded-md bg-zinc-800 text-zinc-300 font-mono text-[10px] leading-none';
+      }
+
+      if (isHistory) {
+        renderSearchHistory();
+      } else {
+        resumeOrStartLiveCamera(false);
+      }
+    }
+
+    function getSearchHistory() {
+      try {
+        const raw = localStorage.getItem(STORAGE_HISTORY_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function setSearchHistory(list) {
+      try {
+        localStorage.setItem(STORAGE_HISTORY_KEY, JSON.stringify(list));
+      } catch (e) {}
+      renderSearchHistory();
+    }
+
+    function recordSearchHistory(query, status = 'pending', summary = '') {
+      const clean = (query || '').trim();
+      if (!clean) return;
+      const list = getSearchHistory().filter(item => item.query.toLowerCase() !== clean.toLowerCase());
+      const now = new Date();
+      const timestamp = now.toLocaleDateString([], { month: 'short', day: 'numeric' }) +
+        ' • ' +
+        now.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+
+      list.unshift({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+        query: clean,
+        searchedAt: timestamp,
+        status,
+        summary
+      });
+      setSearchHistory(list.slice(0, 50));
+    }
+
+    function updateHistoryItemStatus(query, status, summary = '') {
+      const clean = (query || '').trim().toLowerCase();
+      if (!clean) return;
+      const list = getSearchHistory();
+      const idx = list.findIndex(item => item.query.toLowerCase() === clean);
+      if (idx >= 0) {
+        list[idx].status = status;
+        list[idx].summary = summary;
+        setSearchHistory(list);
+      }
+    }
+
+    function deleteHistoryItem(id, event) {
+      if (event) event.stopPropagation();
+      const list = getSearchHistory().filter(item => item.id !== id);
+      setSearchHistory(list);
+    }
+
+    function clearSearchHistory() {
+      setSearchHistory([]);
+      showToast('Search history cleared.');
+    }
+
+    function saveHistoryItemToCrate(query, event) {
+      if (event) event.stopPropagation();
+      const clean = (query || '').trim();
+      if (!clean) return;
+      const list = getSavedSearches();
+      if (list.some(item => item.query.toLowerCase() === clean.toLowerCase())) {
+        showToast('Already in your Saved Crate.');
+        return;
+      }
+      list.unshift({
+        id: Date.now().toString(36),
+        query: clean,
+        savedAt: new Date().toLocaleDateString([], { month: 'short', day: 'numeric' })
+      });
+      setSavedSearches(list);
+      showToast(`Saved "${clean}" to your Crate!`);
+    }
+
+    function loadHistorySearch(query) {
+      lastScanMeta = null;
+      switchMainTab('scanner');
+      document.getElementById('scout-query').value = query;
+      updateSaveButtonState();
+      runAudioScout();
+      setTimeout(() => {
+        const hub = document.getElementById('audio-hub');
+        if (hub) hub.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+
+    function renderSearchHistory() {
+      const list = getSearchHistory();
+      const container = document.getElementById('history-list');
+      const countBadge = document.getElementById('history-tab-count');
+      const clearBtn = document.getElementById('btn-clear-history');
+
+      if (countBadge) countBadge.textContent = list.length;
+      if (clearBtn) clearBtn.classList.toggle('hidden', list.length === 0);
+      if (!container) return;
+
+      if (!list.length) {
+        container.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-6 text-center space-y-2">
+            <i class="fa-solid fa-record-vinyl text-2xl text-zinc-700"></i>
+            <div class="text-xs font-semibold text-zinc-300">No search history yet</div>
+            <p class="text-[11px] text-zinc-500">Every record you snap or search will show up here automatically.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = list.map(item => {
+        let statusBadge = '';
+        if (item.status === 'success') {
+          statusBadge = `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-mono font-bold text-emerald-300 shrink-0">MATCHED</span>`;
+        } else if (item.status === 'failed') {
+          statusBadge = `<span class="px-1.5 py-0.5 rounded bg-red-500/20 border border-red-500/40 text-[9px] font-mono font-bold text-red-300 shrink-0">FAILED</span>`;
+        } else if (item.status === 'empty') {
+          statusBadge = `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-[9px] font-mono font-bold text-amber-300 shrink-0">NO MATCH</span>`;
+        }
+
+        return `
+          <div
+            onclick="loadHistorySearch('${escAttr(item.query)}')"
+            class="group flex items-center justify-between gap-3 p-3 rounded-xl bg-zinc-950 hover:bg-zinc-800/90 border border-zinc-800 hover:border-amber-500/50 cursor-pointer transition"
+          >
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-zinc-900 border border-zinc-800 flex items-center justify-center text-amber-400 shrink-0">
+                <i class="fa-solid fa-record-vinyl text-xs"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="text-xs font-bold text-white group-hover:text-amber-300 truncate">${escHtml(item.query)}</span>
+                  ${statusBadge}
+                </div>
+                <div class="text-[10px] font-mono text-zinc-500 mt-0.5 truncate">${escHtml(item.searchedAt || '')}${item.summary ? ` &bull; ${escHtml(item.summary)}` : ''}</div>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onclick="saveHistoryItemToCrate('${escAttr(item.query)}', event)"
+                title="Save to Crate"
+                class="p-2 rounded-lg text-zinc-400 hover:text-amber-400 hover:bg-zinc-900 transition"
+              >
+                <i class="fa-regular fa-bookmark text-xs"></i>
+              </button>
+              <button
+                type="button"
+                onclick="deleteHistoryItem('${escAttr(item.id)}', event)"
+                title="Remove from history"
+                class="p-2 rounded-lg text-zinc-500 hover:text-red-400 hover:bg-zinc-900 transition"
+              >
+                <i class="fa-solid fa-xmark text-xs"></i>
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // -------------------------------------------------------------------------
     // MULTI-STORE, GOOGLE-ASSISTED DISCOGS & AUDIO SEARCH ENGINE
     // -------------------------------------------------------------------------
     async function runAudioScout(event) {
@@ -1986,16 +2079,64 @@ Return ONLY valid JSON:
         return;
       }
 
+      // Cancel any previous in-flight search so rapid scans never pile up on cellular data
+      activeScoutRunId += 1;
+      const runId = activeScoutRunId;
+      if (activeScoutController) {
+        try { activeScoutController.abort(); } catch (e) {}
+      }
+      activeScoutController = new AbortController();
+      const signal = activeScoutController.signal;
+
+      recordSearchHistory(query, 'pending');
+      setGlobalStatus('loading', `Searching "${query}"...`, 'Checking Discogs pressings and Apple Music / Deezer audio clips...');
+
       const hub = document.getElementById('audio-hub');
       hub.classList.remove('hidden');
       document.getElementById('hub-query-title').textContent = `"${query}"`;
       updateSaveButtonState();
 
+      // 1. Render store links immediately
       renderStoreAndChannelLinks(query);
-      searchInAppAudioPreviews(query);
-      // Run Google Web Hunt and Google-Assisted Discogs Resolver in parallel
-      const googleDiscogsPromise = huntWebPreviewLinks(query);
-      await searchDiscogsPressings(query, googleDiscogsPromise);
+
+      // 2. Show fast on-demand state for Web-Wide Preview Hunter (auto-runs only if Discogs misses)
+      const webBox = document.getElementById('web-preview-results');
+      if (webBox) {
+        webBox.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span><strong>Fast Shop Mode:</strong> Skips extra AI web calls when Discogs matches so scans stay fast. Auto-runs if Discogs misses, or tap to check all shops now.</span>
+            <button type="button" onclick="huntWebPreviewLinks()" class="px-3 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 font-bold shrink-0">Hunt Now</button>
+          </div>
+        `;
+      }
+
+      // 3. Fire Instant Audio Previews and Discogs IMMEDIATELY in parallel
+      const [audioOutcome, discogsOutcome] = await Promise.all([
+        searchInAppAudioPreviews(query, runId, signal),
+        searchDiscogsPressings(query, runId, signal)
+      ]);
+
+      if (runId !== activeScoutRunId) return;
+
+      const discogsHits = discogsOutcome?.count || 0;
+      const audioHits = audioOutcome?.count || 0;
+      const discogsError = discogsOutcome?.error || '';
+
+      if (discogsHits > 0 || audioHits > 0) {
+        const parts = [];
+        if (discogsHits > 0) parts.push(`${discogsHits} Discogs pressing${discogsHits === 1 ? '' : 's'}`);
+        if (audioHits > 0) parts.push(`${audioHits} playable audio clip${audioHits === 1 ? '' : 's'}`);
+        const summary = parts.join(' • ');
+        setGlobalStatus('success', `Match Found for "${query}"`, summary);
+        updateHistoryItemStatus(query, 'success', summary);
+      } else if (discogsError) {
+        setGlobalStatus('error', `Search Failed for "${query}"`, discogsError, 'retry-search');
+        updateHistoryItemStatus(query, 'failed', discogsError);
+      } else {
+        const detail = 'No Discogs pressings or 30-sec clips found. Try tapping a shorter word chip, "Hunt Web & Green Dots", or Google Web Search.';
+        setGlobalStatus('warn', `No Matches for "${query}"`, detail, 'retry-search');
+        updateHistoryItemStatus(query, 'empty', '0 matches');
+      }
     }
 
     // -------------------------------------------------------------------------
@@ -2052,10 +2193,10 @@ Return ONLY valid JSON:
       });
     }
 
-    async function fetchItunesPreviews(query) {
+    async function fetchItunesPreviews(query, signal = null) {
       try {
         const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&entity=song&limit=5`;
-        const res = await fetch(url);
+        const res = await fetchWithTimeout(url, {}, 7000, signal);
         if (!res.ok) return [];
         const data = await res.json();
         const items = Array.isArray(data?.results) ? data.results : [];
@@ -2074,18 +2215,20 @@ Return ONLY valid JSON:
       }
     }
 
-    async function searchInAppAudioPreviews(query) {
+    async function searchInAppAudioPreviews(query, runId = activeScoutRunId, signal = null) {
       const container = document.getElementById('inapp-audio-results');
       const countEl = document.getElementById('inapp-audio-count');
-      if (!container || !countEl) return;
+      if (!container || !countEl) return { count: 0 };
 
       countEl.textContent = 'Scanning streams...';
       container.innerHTML = `<div class="text-xs font-mono text-zinc-400 py-1.5"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Fetching playable 30-sec previews from Apple Music &amp; Deezer...</div>`;
 
       const [itunesTracks, deezerTracks] = await Promise.all([
-        fetchItunesPreviews(query),
+        fetchItunesPreviews(query, signal),
         fetchDeezerJsonp(query)
       ]);
+
+      if (runId !== activeScoutRunId) return { count: 0 };
 
       const seen = new Set();
       const combined = [...deezerTracks, ...itunesTracks].filter(item => {
@@ -2103,7 +2246,7 @@ Return ONLY valid JSON:
             No streaming 30-sec clips found on Apple Music or Deezer for "${escHtml(query)}" (common for vinyl-only underground pressings). Check the <strong>Discogs Matches</strong> and <strong>Web-Wide Preview Links</strong>!
           </div>
         `;
-        return;
+        return { count: 0 };
       }
 
       container.innerHTML = combined.map(track => `
@@ -2137,6 +2280,8 @@ Return ONLY valid JSON:
           </audio>
         </div>
       `).join('');
+
+      return { count: combined.length };
     }
 
     // -------------------------------------------------------------------------
@@ -2161,7 +2306,7 @@ Return ONLY valid JSON:
       };
     }
 
-    async function huntWebPreviewLinks(explicitQuery) {
+    async function huntWebPreviewLinks(explicitQuery, signal = null) {
       const query = (explicitQuery || document.getElementById('scout-query')?.value || '').trim();
       const container = document.getElementById('web-preview-results');
       const btn = document.getElementById('btn-hunt-web-previews');
@@ -2182,9 +2327,9 @@ Return ONLY valid JSON:
       container.innerHTML = `<div class="text-xs font-mono text-sky-400 py-1.5"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Searching Google for exact Discogs release &amp; audio previews...</div>`;
 
       const huntPrompt = `Search Google for the vinyl record "${query}".
-1. Find the exact Discogs release page (discogs.com/release/...) and state the exact Artist - Title and Catalog Number as listed on Discogs.
-2. Find direct audio preview pages across Bandcamp, SoundCloud, Juno Records, deejay.de, Decks.de, Clone.nl, Traxsource, Beatport, and Last.fm.
-Keep your summary concise (1-2 sentences) and include any exact discogs.com/release/ ID if found.`;
+1. Find direct pages or audio previews anywhere on the web—especially across Juno Records (juno.co.uk), deejay.de, Bandcamp, SoundCloud, Discogs, YouTube, Traxsource, Beatport, Clone.nl, Redeye Records, Decks.de, Last.fm, and eBay.
+2. State the exact Artist - Title and Catalog Number if found (include any exact discogs.com/release/ ID).
+Keep your summary concise (1-2 sentences).`;
 
       try {
         let data = null;
@@ -2192,7 +2337,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
 
         for (const modelName of GEMINI_FALLBACK_MODELS) {
           const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(activeKey)}`;
-          const res = await fetch(endpoint, {
+          const res = await fetchWithTimeout(endpoint, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
@@ -2200,7 +2345,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
               tools: [{ google_search: {} }],
               generationConfig: { temperature: 0.15 }
             })
-          });
+          }, 12000, signal);
           const json = await res.json();
           if (res.ok) {
             data = json;
@@ -2224,81 +2369,141 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
             seenUrls.add(w.uri);
             return true;
           })
-          .slice(0, 8);
+          .slice(0, 12);
 
         const discogsHits = extractDiscogsIdsFromTextAndLinks(summaryText, links);
+        updateStoreIndicatorsFromLinks(links);
 
-        // Also capture any clean Discogs page title (e.g., "Artist – Title – Vinyl (12") | Discogs")
-        const discogsLink = links.find(l => /discogs\.com/i.test(l.uri || '') || /discogs/i.test(l.title || ''));
         let resolvedQuery = '';
-        if (discogsLink && discogsLink.title) {
+        const discogsLink = links.find(l => /discogs\.com/i.test(l.uri || '') && l.title);
+        if (discogsLink) {
           resolvedQuery = cleanDiscogsQuery(
             discogsLink.title
-              .replace(/\|\s*Discogs.*$/i, '')
-              .replace(/–\s*Vinyl.*$/i, '')
-              .replace(/-\s*Discogs.*$/i, '')
-              .replace(/[–—]/g, ' ')
+              .replace(/\s*\|\s*Discogs.*$/i, '')
+              .replace(/\s*[-–—]\s*Vinyl.*$/i, '')
+              .replace(/\s*[-–—]\s*CD.*$/i, '')
+              .replace(/\s*[-–—]\s*\d{4}.*$/i, '')
           );
         }
 
-        if (!links.length) {
+        if (!links.length && !summaryText) {
+          container.innerHTML = `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">No direct web preview links returned yet. Try tapping any of the store buttons below.</div>`;
+        } else {
+          const linkCards = links.map(l => {
+            let host = '';
+            try { host = new URL(l.uri).hostname.replace(/^www\./, ''); } catch (e) { host = 'web'; }
+            return `
+              <a href="${escHtml(l.uri)}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800/90 border border-zinc-800 hover:border-sky-500/60 transition">
+                <div class="min-w-0">
+                  <div class="text-xs font-semibold text-white truncate">${escHtml(l.title || host)}</div>
+                  <div class="text-[10px] font-mono text-sky-400 truncate">${escHtml(host)}</div>
+                </div>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-zinc-500 shrink-0"></i>
+              </a>
+            `;
+          }).join('');
+
           container.innerHTML = `
-            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
-              ${summaryText ? escHtml(summaryText) : `No direct preview pages returned for "${escHtml(query)}". Try the direct shop buttons below.`}
-            </div>
+            ${summaryText ? `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-300 leading-relaxed">${escHtml(summaryText)}</div>` : ''}
+            ${linkCards ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">${linkCards}</div>` : ''}
           `;
-          return { ...discogsHits, links, resolvedQuery };
         }
 
-        container.innerHTML = `
-          ${summaryText ? `<p class="text-xs text-zinc-300 leading-relaxed pb-1">${escHtml(summaryText)}</p>` : ''}
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            ${links.map(link => {
-              let host = 'Web Preview';
-              try {
-                host = new URL(link.uri).hostname.replace(/^www\./, '');
-              } catch (e) {}
-              return `
-                <a
-                  href="${escHtml(link.uri)}"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  class="group flex items-center justify-between gap-2.5 p-2.5 rounded-xl bg-zinc-950 hover:bg-zinc-800 border border-zinc-800 hover:border-sky-500/60 transition"
-                >
-                  <div class="min-w-0">
-                    <div class="text-[10px] font-mono uppercase tracking-wider text-sky-400 truncate">${escHtml(host)}</div>
-                    <div class="text-xs font-semibold text-zinc-100 group-hover:text-white truncate mt-0.5">${escHtml(link.title || link.uri)}</div>
-                  </div>
-                  <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-zinc-500 group-hover:text-sky-400 shrink-0"></i>
-                </a>
-              `;
-            }).join('')}
-          </div>
-        `;
-
-        return { ...discogsHits, links, resolvedQuery };
+        return {
+          releaseIds: discogsHits.releaseIds,
+          masterIds: discogsHits.masterIds,
+          links,
+          resolvedQuery
+        };
       } catch (err) {
-        container.innerHTML = `<div class="text-xs text-zinc-400 py-1">Live web hunt unavailable right now (${escHtml(err.message)}). Use the instant shop &amp; platform buttons below.</div>`;
+        if (err && err.name === 'AbortError') {
+          return { releaseIds: [], masterIds: [], links: [], resolvedQuery: '' };
+        }
+        container.innerHTML = `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-amber-400">Web preview hunt notice: ${escHtml(err.message || 'Could not reach search')}</div>`;
         return { releaseIds: [], masterIds: [], links: [], resolvedQuery: '' };
       } finally {
         if (btn) btn.disabled = false;
       }
     }
 
+    const STORE_DOMAIN_MATCHERS = {
+      juno: ['juno.co.uk'],
+      deejay: ['deejay.de'],
+      soundcloud: ['soundcloud.com'],
+      bandcamp: ['bandcamp.com'],
+      lastfm: ['last.fm'],
+      traxsource: ['traxsource.com'],
+      beatport: ['beatport.com'],
+      clone: ['clone.nl'],
+      redeye: ['redeyerecords.co.uk'],
+      decks: ['decks.de'],
+      discogs: ['discogs.com'],
+      youtube: ['youtube.com', 'youtu.be'],
+      ebay: ['ebay.com', 'ebay.co.uk', 'ebay.de']
+    };
+
+    function markStoreMatchFound(storeKey, directUrl = '') {
+      const card = document.getElementById(`store-card-${storeKey}`);
+      const dot = document.getElementById(`store-dot-${storeKey}`);
+      const badge = document.getElementById(`store-badge-${storeKey}`);
+      if (!card || !dot) return;
+
+      dot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)] shrink-0';
+      card.classList.add('border-emerald-500/70', 'bg-emerald-950/20');
+      if (badge) {
+        badge.textContent = 'MATCH';
+        badge.classList.remove('hidden');
+      }
+      if (directUrl && /^https?:\/\//i.test(directUrl)) {
+        card.href = directUrl;
+      }
+
+      const grid = document.getElementById('store-links-grid');
+      if (grid && card.parentNode === grid && storeKey !== 'google') {
+        const googleCard = document.getElementById('store-card-google');
+        if (googleCard && googleCard.nextSibling) {
+          grid.insertBefore(card, googleCard.nextSibling);
+        }
+      }
+    }
+
+    function updateStoreIndicatorsFromLinks(links) {
+      if (!Array.isArray(links) || !links.length) return;
+      markStoreMatchFound('google');
+
+      for (const link of links) {
+        const uri = (link && link.uri) ? String(link.uri) : '';
+        if (!uri) continue;
+        let host = '';
+        try {
+          host = new URL(uri).hostname.toLowerCase();
+        } catch (e) {
+          host = uri.toLowerCase();
+        }
+
+        for (const [storeKey, domains] of Object.entries(STORE_DOMAIN_MATCHERS)) {
+          if (domains.some(d => host.includes(d))) {
+            markStoreMatchFound(storeKey, uri);
+          }
+        }
+      }
+    }
+
     function renderStoreAndChannelLinks(query) {
       const qEnc = encodeURIComponent(query);
       const qHouseEnc = encodeURIComponent(`${query} house vinyl`);
-      const qGoogleDiscogs = encodeURIComponent(`${query} site:discogs.com`);
 
       const sources = [
         {
-          name: 'Google -> Discogs Match',
-          desc: 'Google-ranked exact Discogs release pages',
-          url: `https://www.google.com/search?q=${qGoogleDiscogs}`,
+          key: 'google',
+          name: 'Google Web Search',
+          desc: 'Search the entire web (all shops, blogs & streams)',
+          url: `https://www.google.com/search?q=${qEnc}`,
           icon: 'fa-brands fa-google',
-          accent: 'text-amber-400 border-amber-500/40 hover:border-amber-500/80'
+          accent: 'text-sky-400 border-sky-500/40 hover:border-sky-500/80'
         },
         {
+          key: 'juno',
           name: 'Juno Records (juno.co.uk)',
           desc: 'UK house audio snippets & stock check',
           url: `https://www.juno.co.uk/search/?q%5Ball%5D%5B%5D=${qEnc}`,
@@ -2306,6 +2511,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-emerald-400 border-emerald-500/30 hover:border-emerald-500/70'
         },
         {
+          key: 'deejay',
           name: 'deejay.de',
           desc: 'German underground house & club previews',
           url: `https://www.deejay.de/${qEnc}`,
@@ -2313,6 +2519,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-amber-400 border-amber-500/30 hover:border-amber-500/70'
         },
         {
+          key: 'soundcloud',
           name: 'SoundCloud',
           desc: 'Promos, white-label clips, mixes & full streams',
           url: `https://soundcloud.com/search?q=${qEnc}`,
@@ -2320,6 +2527,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-orange-400 border-orange-500/30 hover:border-orange-500/70'
         },
         {
+          key: 'bandcamp',
           name: 'Bandcamp',
           desc: 'Independent labels, vinyl & full track streams',
           url: `https://bandcamp.com/search?q=${qEnc}`,
@@ -2327,6 +2535,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-cyan-400 border-cyan-500/30 hover:border-cyan-500/70'
         },
         {
+          key: 'lastfm',
           name: 'Last.fm',
           desc: 'Track previews, similar artists & release tags',
           url: `https://www.last.fm/search?q=${qEnc}`,
@@ -2334,6 +2543,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-red-400 border-red-500/30 hover:border-red-500/70'
         },
         {
+          key: 'traxsource',
           name: 'Traxsource',
           desc: 'Underground house & deep house audio previews',
           url: `https://www.traxsource.com/search?term=${qEnc}`,
@@ -2341,6 +2551,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-sky-400 border-sky-500/30 hover:border-sky-500/70'
         },
         {
+          key: 'beatport',
           name: 'Beatport',
           desc: 'Club, tech & deep house waveform previews',
           url: `https://www.beatport.com/search?q=${qEnc}`,
@@ -2348,6 +2559,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-lime-400 border-lime-500/30 hover:border-lime-500/70'
         },
         {
+          key: 'clone',
           name: 'Clone.nl',
           desc: 'Rotterdam underground vinyl & audio snippets',
           url: `https://clone.nl/search/?query=${qEnc}`,
@@ -2355,6 +2567,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-teal-400 border-teal-500/30 hover:border-teal-500/70'
         },
         {
+          key: 'redeye',
           name: 'Redeye Records',
           desc: 'UK vinyl store search & audio clips',
           url: `https://www.redeyerecords.co.uk/search/?searchType=all&keywords=${qEnc}`,
@@ -2362,6 +2575,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-rose-400 border-rose-500/30 hover:border-rose-500/70'
         },
         {
+          key: 'decks',
           name: 'Decks.de',
           desc: 'Electronic vinyl previews & pressings',
           url: `https://www.decks.de/decks/workfloor/lists/suchergebnis.php?suchwort=${qEnc}`,
@@ -2369,6 +2583,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-sky-400 border-sky-500/30 hover:border-sky-500/70'
         },
         {
+          key: 'discogs',
           name: 'Discogs Web',
           desc: 'Master release, label & marketplace',
           url: `https://www.discogs.com/search/?q=${qEnc}&type=release`,
@@ -2376,6 +2591,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-purple-400 border-purple-500/30 hover:border-purple-500/70'
         },
         {
+          key: 'youtube',
           name: 'YouTube Underground',
           desc: 'Full vinyl rips & rare channel uploads',
           url: `https://www.youtube.com/results?search_query=${qHouseEnc}`,
@@ -2383,6 +2599,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           accent: 'text-red-400 border-red-500/30 hover:border-red-500/70'
         },
         {
+          key: 'ebay',
           name: 'eBay Vinyl',
           desc: 'Live auction & Buy It Now listings',
           url: `https://www.ebay.com/sch/i.html?_nkw=${encodeURIComponent(query + ' vinyl')}`,
@@ -2394,6 +2611,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
       const grid = document.getElementById('store-links-grid');
       grid.innerHTML = sources.map(src => `
         <a
+          id="store-card-${src.key}"
           href="${src.url}"
           target="_blank"
           rel="noopener noreferrer"
@@ -2404,8 +2622,12 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
               <i class="${src.icon} text-base"></i>
             </div>
             <div class="min-w-0">
-              <div class="text-xs font-bold text-white group-hover:text-amber-300 truncate">${escHtml(src.name)}</div>
-              <div class="text-[11px] text-zinc-400 truncate">${escHtml(src.desc)}</div>
+              <div class="flex items-center gap-1.5">
+                <span id="store-dot-${src.key}" title="Checking for match..." class="w-2 h-2 rounded-full bg-zinc-700 shrink-0"></span>
+                <div class="text-xs font-bold text-white group-hover:text-amber-300 truncate">${escHtml(src.name)}</div>
+                <span id="store-badge-${src.key}" class="hidden px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-[9px] font-mono font-bold text-emerald-300 shrink-0">MATCH</span>
+              </div>
+              <div class="text-[11px] text-zinc-400 truncate mt-0.5">${escHtml(src.desc)}</div>
             </div>
           </div>
           <i class="fa-solid fa-arrow-up-right-from-square text-xs text-zinc-500 group-hover:text-white shrink-0"></i>
@@ -2416,17 +2638,24 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
     // -------------------------------------------------------------------------
     // GOOGLE-ASSISTED + MULTI-PASS DISCOGS API SEARCH & IN-APP AUDIO PLAYER
     // -------------------------------------------------------------------------
-    async function fetchDiscogsSearchPass(paramsObj, token) {
-      const params = new URLSearchParams({ type: 'release', per_page: '6', token, ...paramsObj });
-      const res = await fetch(`https://api.discogs.com/database/search?${params.toString()}`);
-      if (!res.ok) return [];
-      const data = await res.json();
-      return Array.isArray(data?.results) ? data.results : [];
+    async function fetchDiscogsSearchPass(paramsObj, token, signal = null) {
+      try {
+        const params = new URLSearchParams({ type: 'release', per_page: '6', token, ...paramsObj });
+        const res = await fetchWithTimeout(`https://api.discogs.com/database/search?${params.toString()}`, {}, 8000, signal);
+        if (!res.ok) return { items: [], error: `Discogs HTTP ${res.status}` };
+        const data = await res.json();
+        return { items: Array.isArray(data?.results) ? data.results : [], error: '' };
+      } catch (e) {
+        if (e && e.name === 'AbortError') {
+          return { items: [], error: 'Discogs request timed out on weak connection' };
+        }
+        return { items: [], error: e?.message || 'Network error' };
+      }
     }
 
-    async function fetchDiscogsReleaseSummary(releaseId, token) {
+    async function fetchDiscogsReleaseSummary(releaseId, token, signal = null) {
       try {
-        const res = await fetch(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`);
+        const res = await fetchWithTimeout(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`, {}, 8000, signal);
         if (!res.ok) return null;
         const rel = await res.json();
         const artistStr = Array.isArray(rel.artists)
@@ -2450,7 +2679,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
       }
     }
 
-    async function searchDiscogsPressings(query, googleDiscogsPromise = null) {
+    async function searchDiscogsPressings(query, runId = activeScoutRunId, signal = null) {
       const container = document.getElementById('discogs-results');
       const countEl = document.getElementById('discogs-count');
       const token = getPersistentValue(STORAGE_TOKEN_KEY);
@@ -2463,16 +2692,17 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
             <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-400 font-semibold shrink-0">Add Token</button>
           </div>
         `;
-        return;
+        return { count: 0, error: '' };
       }
 
-      countEl.textContent = 'Matching via Google & Discogs...';
-      container.innerHTML = `<div class="text-xs font-mono text-zinc-400 py-2"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Running smart Discogs + Google release resolver...</div>`;
+      countEl.textContent = 'Searching Discogs...';
+      container.innerHTML = `<div class="text-xs font-mono text-zinc-400 py-2"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>Fast Discogs lookup in progress...</div>`;
 
       try {
         const cleaned = cleanDiscogsQuery(query);
         const merged = [];
         const seenIds = new Set();
+        let lastPassError = '';
 
         const addUnique = (items) => {
           for (const item of items) {
@@ -2483,63 +2713,70 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
           }
         };
 
-        // Pass 1: Wait for Google Search grounding to hand us exact Discogs release IDs (just like Googling it!)
-        let googleInfo = { releaseIds: [], masterIds: [], resolvedQuery: '' };
-        if (googleDiscogsPromise) {
-          try {
-            googleInfo = await googleDiscogsPromise;
-          } catch (e) {}
+        // Pass 1 (Instant, Parallel): Run structured catno / artist+title + cleaned query immediately
+        const fastCalls = [];
+        if (lastScanMeta && lastScanMeta.catno) {
+          fastCalls.push(fetchDiscogsSearchPass({ catno: lastScanMeta.catno }, token, signal));
+        }
+        if (lastScanMeta && (lastScanMeta.artist || lastScanMeta.title)) {
+          const structuredParams = {};
+          if (lastScanMeta.artist) structuredParams.artist = lastScanMeta.artist;
+          if (lastScanMeta.title) structuredParams.release_title = lastScanMeta.title;
+          fastCalls.push(fetchDiscogsSearchPass(structuredParams, token, signal));
+        }
+        if (cleaned) {
+          fastCalls.push(fetchDiscogsSearchPass({ q: cleaned }, token, signal));
         }
 
-        if (googleInfo.releaseIds && googleInfo.releaseIds.length) {
-          const directReleases = await Promise.all(
-            googleInfo.releaseIds.map(id => fetchDiscogsReleaseSummary(id, token))
-          );
-          addUnique(directReleases.filter(Boolean));
-        }
+        const fastResults = await Promise.all(fastCalls);
+        if (runId !== activeScoutRunId) return { count: 0, error: '' };
+        fastResults.forEach(res => {
+          if (res.error) lastPassError = res.error;
+          addUnique(res.items || []);
+        });
 
-        // Pass 2: If Google gave us a clean Discogs title, query Discogs with that exact title
-        if (merged.length < 4 && googleInfo.resolvedQuery && googleInfo.resolvedQuery.toLowerCase() !== cleaned.toLowerCase()) {
-          const gTitleHits = await fetchDiscogsSearchPass({ q: googleInfo.resolvedQuery }, token);
-          addUnique(gTitleHits.map(r => ({ ...r, fromGoogle: true })));
-        }
-
-        // Pass 3: Structured catno / artist+title from Vision scan (much more accurate than a long raw string)
-        if (merged.length < 4 && lastScanMeta) {
-          if (lastScanMeta.catno) {
-            const catHits = await fetchDiscogsSearchPass({ catno: lastScanMeta.catno }, token);
-            addUnique(catHits);
-          }
-          if (merged.length < 4 && (lastScanMeta.artist || lastScanMeta.title)) {
-            const structuredParams = {};
-            if (lastScanMeta.artist) structuredParams.artist = lastScanMeta.artist;
-            if (lastScanMeta.title) structuredParams.release_title = lastScanMeta.title;
-            const structHits = await fetchDiscogsSearchPass(structuredParams, token);
-            addUnique(structHits);
-          }
-        }
-
-        // Pass 4: Cleaned main query
-        if (merged.length < 4 && cleaned) {
-          const cleanHits = await fetchDiscogsSearchPass({ q: cleaned }, token);
-          addUnique(cleanHits);
-        }
-
-        // Pass 5: Fuzzy fallback — if Discogs still found 0 results on a long query, try shorter 3-word and 2-word cores
+        // Pass 2 (Short-core fuzzy fallback if Pass 1 missed)
         if (merged.length === 0 && cleaned) {
           const words = cleaned.split(/\s+/).filter(w => w.length > 1);
-          if (words.length > 3) {
-            const shortHits = await fetchDiscogsSearchPass({ q: words.slice(0, 3).join(' ') }, token);
-            addUnique(shortHits);
-          }
-          if (merged.length === 0 && words.length > 2) {
-            const shorterHits = await fetchDiscogsSearchPass({ q: words.slice(0, 2).join(' ') }, token);
-            addUnique(shorterHits);
+          if (words.length > 2) {
+            const shortRes = await fetchDiscogsSearchPass({ q: words.slice(0, Math.min(3, words.length - 1)).join(' ') }, token, signal);
+            if (runId !== activeScoutRunId) return { count: 0, error: '' };
+            if (shortRes.error) lastPassError = shortRes.error;
+            addUnique(shortRes.items || []);
           }
         }
+
+        // Pass 3 (Auto-fallback to Google Search Grounding ONLY when Discogs missed!)
+        if (merged.length === 0 && getActiveGeminiKey()) {
+          countEl.textContent = 'Checking Google fallback...';
+          container.innerHTML = `<div class="text-xs font-mono text-amber-400 py-2"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i>No direct Discogs hit—checking Google to resolve exact pressing...</div>`;
+
+          const googleInfo = await huntWebPreviewLinks(query, signal);
+          if (runId !== activeScoutRunId) return { count: 0, error: '' };
+
+          if (googleInfo.releaseIds && googleInfo.releaseIds.length) {
+            const directReleases = await Promise.all(
+              googleInfo.releaseIds.map(id => fetchDiscogsReleaseSummary(id, token, signal))
+            );
+            if (runId !== activeScoutRunId) return { count: 0, error: '' };
+            addUnique(directReleases.filter(Boolean));
+          }
+
+          if (merged.length === 0 && googleInfo.resolvedQuery && googleInfo.resolvedQuery.toLowerCase() !== cleaned.toLowerCase()) {
+            const gTitleRes = await fetchDiscogsSearchPass({ q: googleInfo.resolvedQuery }, token, signal);
+            if (runId !== activeScoutRunId) return { count: 0, error: '' };
+            addUnique((gTitleRes.items || []).map(r => ({ ...r, fromGoogle: true })));
+          }
+        }
+
+        if (runId !== activeScoutRunId) return { count: 0, error: '' };
 
         const results = merged.slice(0, 8);
         countEl.textContent = `${results.length} match${results.length === 1 ? '' : 'es'}`;
+
+        if (results.length > 0) {
+          markStoreMatchFound('discogs');
+        }
 
         if (!results.length) {
           container.innerHTML = `
@@ -2551,7 +2788,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
               </a>
             </div>
           `;
-          return;
+          return { count: 0, error: lastPassError };
         }
 
         container.innerHTML = results.map(r => {
@@ -2606,9 +2843,12 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
             </div>
           `;
         }).join('');
+
+        return { count: results.length, error: '' };
       } catch (err) {
         countEl.textContent = 'Error';
         container.innerHTML = `<div class="text-xs text-red-400 py-2">Discogs search error: ${escHtml(err.message)}</div>`;
+        return { count: 0, error: err.message || 'Discogs search error' };
       }
     }
 
@@ -2626,7 +2866,7 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
       box.innerHTML = `<div class="text-[11px] font-mono text-zinc-400"><i class="fa-solid fa-circle-notch fa-spin mr-1.5"></i>Loading tracklist &amp; audio videos...</div>`;
 
       try {
-        const res = await fetch(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`);
+        const res = await fetchWithTimeout(`https://api.discogs.com/releases/${releaseId}?token=${encodeURIComponent(token)}`, {}, 9000);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const rel = await res.json();
 
@@ -2673,12 +2913,11 @@ Keep your summary concise (1-2 sentences) and include any exact discogs.com/rele
       try { restoreKeysFromUrlHash(); } catch (e) {}
       try { refreshTokenIndicator(); } catch (e) {}
       try { renderSavedSearches(); } catch (e) {}
+      try { renderSearchHistory(); } catch (e) {}
       try { updateSaveButtonState(); } catch (e) {}
       try { initPasteAndDropListeners(); } catch (e) {}
       startLiveCamera(false);
 
-      // Keep the granted camera session alive across quick app switches (like YouTube)
-      // so iOS Safari does NOT re-prompt for camera permission every time you return.
       document.addEventListener('visibilitychange', () => {
         if (!document.hidden) {
           resumeOrStartLiveCamera(false);
