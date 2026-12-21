@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.18</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.20</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -976,12 +976,10 @@
 
     async function hydrateKeysOnStartup() {
       try {
-        // 1. Check URL hash first (supports permanent link & Home Screen carry-over)
         const hashParams = new URLSearchParams((window.location.hash || '').replace(/^#/, ''));
         let g = (hashParams.get('gk') || '').trim();
         let d = (hashParams.get('dt') || '').trim();
 
-        // 2. Fallback to localStorage -> Cookie -> IndexedDB
         if (!g) g = (localStorage.getItem(STORAGE_GEMINI_KEY) || getCookie(STORAGE_GEMINI_KEY) || (await idbGet(STORAGE_GEMINI_KEY)) || '').trim();
         if (!d) d = (localStorage.getItem(STORAGE_TOKEN_KEY) || getCookie(STORAGE_TOKEN_KEY) || (await idbGet(STORAGE_TOKEN_KEY)) || '').trim();
 
@@ -1154,7 +1152,6 @@
         if (errBanner) errBanner.classList.add('hidden');
         updateLiveLensBadge('LIVE LENS READY', true);
 
-        // Check flashlight / torch capability
         if (torchBtn && liveTrack && typeof liveTrack.getCapabilities === 'function') {
           const caps = liveTrack.getCapabilities();
           if (caps && caps.torch) torchBtn.classList.remove('hidden');
@@ -1220,7 +1217,6 @@
       try {
         const vw = video.videoWidth;
         const vh = video.videoHeight;
-        // Crop the centered square (matching the on-screen focus frame) at 768x768 for fast shop uploads
         const cropSize = Math.round(Math.min(vw, vh) * 0.78);
         const sx = Math.round((vw - cropSize) / 2);
         const sy = Math.round((vh - cropSize) / 2);
@@ -1394,13 +1390,14 @@
             : 'Inspect everything visible at once: center label text, cover art, catalog numbers, label logos, and barcodes.';
 
       const prompt = isVisualArtOnly
-        ? `You are a vinyl record expert. Identify this album/single cover art ONLY if you are genuinely confident you recognize it. STRICT ANTI-HALLUCINATION RULE: If it is an obscure or generic artwork-only label/sleeve you do not recognize with high certainty, do NOT guess or invent a record—set "confidence": "none" and leave query empty. NEVER guess a catalog number from memory; only fill "catno" if those exact characters are visibly printed in the image. Return JSON: {"artist":"","title":"","label":"","catno":"","barcode":"","query":"","phrases":[],"confidence":"high|medium|none","reason":""}`
+        ? `You are a vinyl record expert. Identify this album/single cover art ONLY if you are genuinely confident you recognize it. STRICT ANTI-HALLUCINATION RULE: If it is an obscure or generic artwork-only label/sleeve you do not recognize with high certainty, do NOT guess or invent a record—set "confidence": "none" and leave query empty. NEVER guess a catalog number from memory; only fill "catno" if those exact characters are visibly printed in the image. For compilations, use "Various" (not "Various Artists"). Return JSON: {"artist":"","title":"","label":"","catno":"","barcode":"","query":"","phrases":[],"confidence":"high|medium|none","reason":""}`
         : `You are an expert underground vinyl record scanner. ${modeHint}
 Strip useless rim/format noise like "33 RPM", "45 RPM", "STEREO", "SIDE A", "ALL RIGHTS RESERVED", "MADE IN", "BIEM/STEMRA".
 STRICT RULES:
 1. NEVER guess or recall a catalog number ("catno") or barcode from memory—ONLY include "catno" or "barcode" if those exact characters are visibly printed and legible in the image! Leave them "" if not clearly printed.
-2. If you have Artist and Title, set "query" to ONLY "Artist Title" (keep it clean; do NOT append label or catalog number to "query").
-3. ANTI-HALLUCINATION: If the image has NO readable text/catalog/barcode AND is artwork you do not recognize with high certainty, do NOT guess a random record—set "confidence": "none", "query": "", and explain in "reason".
+2. For compilations / V/A releases, set "artist" to "Various" (NEVER "Various Artists" or "V/A"), matching Discogs' naming convention.
+3. If you have Artist and Title, set "query" to ONLY "Artist Title" (keep it clean; do NOT append label or catalog number to "query").
+4. ANTI-HALLUCINATION: If the image has NO readable text/catalog/barcode AND is artwork you do not recognize with high certainty, do NOT guess a random record—set "confidence": "none", "query": "", and explain in "reason".
 Return strict JSON only:
 {"artist":"","title":"","label":"","catno":"","barcode":"","query":"clean Artist Title (or catno/label if no artist/title)","phrases":["short useful clue phrases"],"confidence":"high|medium|low|none","reason":"brief note"}`;
 
@@ -1410,11 +1407,15 @@ Return strict JSON only:
         const parsed = JSON.parse(cleaned);
 
         const confidence = (parsed.confidence || '').toLowerCase();
-        const artistTitle = [parsed.artist, parsed.title].map(s => (s || '').trim()).filter(Boolean).join(' ');
-        const bestQuery = (artistTitle || parsed.query || [parsed.label, parsed.catno].filter(Boolean).join(' ') || parsed.barcode || '').trim();
+        const rawArtist = (parsed.artist || '').trim();
+        const normArtist = isCompilationArtist(rawArtist) ? 'Various' : rawArtist;
+        const cleanTitle = (parsed.title || '').trim();
+        const artistTitle = [normArtist, cleanTitle].filter(Boolean).join(' ');
+        const bestQuery = normalizeDiscogsQuery(artistTitle || parsed.query || [parsed.label, parsed.catno].filter(Boolean).join(' ') || parsed.barcode || '');
+
         lastScanMeta = {
-          artist: (parsed.artist || '').trim(),
-          title: (parsed.title || '').trim(),
+          artist: normArtist,
+          title: cleanTitle,
           label: (parsed.label || '').trim(),
           catno: (parsed.catno || '').trim(),
           barcode: (parsed.barcode || '').trim(),
@@ -1435,9 +1436,9 @@ Return strict JSON only:
         const chips = [
           parsed.catno,
           parsed.barcode,
-          parsed.artist && parsed.title ? `${parsed.artist} ${parsed.title}` : '',
-          parsed.artist,
-          parsed.title,
+          artistTitle,
+          normArtist,
+          cleanTitle,
           parsed.label,
           ...(Array.isArray(parsed.phrases) ? parsed.phrases : [])
         ].filter(Boolean);
@@ -1480,7 +1481,6 @@ Return strict JSON only:
         const dt = new DataTransfer();
         dt.items.add(file);
 
-        // Submit the actual JPEG directly to Google Lens (no third-party URL host)
         const form = document.createElement('form');
         form.method = 'POST';
         form.enctype = 'multipart/form-data';
@@ -1748,7 +1748,6 @@ Return strict JSON only:
         return;
       }
 
-      // Cancel any previous in-flight search so slow shop cell signal never piles up
       if (activeScoutController) {
         try { activeScoutController.abort(); } catch (e) {}
       }
@@ -1780,7 +1779,6 @@ Return strict JSON only:
       const discogsError = discogsRes.status === 'fulfilled' ? (discogsRes.value?.error || '') : (discogsRes.reason?.message || '');
       const streamCount = streamsRes.status === 'fulfilled' ? (streamsRes.value || 0) : 0;
 
-      // Auto-run Web-Wide Link Hunter ONLY if Discogs found 0 matches and Gemini key exists
       if (discogsCount === 0 && getGeminiKey() && !signal.aborted) {
         huntWebPreviewLinks(query, runId);
       }
@@ -1802,14 +1800,35 @@ Return strict JSON only:
     }
 
     // -------------------------------------------------------------------------
-    // DISCOGS PRESSING MATCHER (STRICT RELEVANCE FILTERING)
+    // DISCOGS PRESSING MATCHER (STRICT RELEVANCE + COMPILATION NORMALIZATION)
     // -------------------------------------------------------------------------
+    function isCompilationArtist(str) {
+      return /^(various(\s+artists?)?|v\.?\s*\/?\s*a\.?)$/i.test((str || '').trim());
+    }
+
+    function normalizeDiscogsQuery(str) {
+      return (str || '')
+        .replace(/\bvarious\s+artists?\b/gi, 'Various')
+        .replace(/\bv\.?\s*\/\s*a\.?\b/gi, 'Various')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function stripCompilationPrefix(str) {
+      return (str || '')
+        .replace(/\bvarious\s+artists?\b/gi, '')
+        .replace(/\bvarious\b/gi, '')
+        .replace(/\bv\.?\s*\/\s*a\.?\b/gi, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
     function tokenizeQuery(str) {
       return (str || '')
         .toLowerCase()
         .replace(/[^a-z0-9\s]/g, ' ')
         .split(/\s+/)
-        .filter(w => w.length >= 2 && !['the', 'and', 'feat', 'ep', 'lp', 'vinyl', '12', 'inch', 'records', 'music'].includes(w));
+        .filter(w => w.length >= 2 && !['the', 'and', 'feat', 'ft', 'ep', 'lp', 'vinyl', '12', 'inch', 'records', 'music', 'artist', 'artists'].includes(w));
     }
 
     function scoreDiscogsResult(item, queryTokens, meta) {
@@ -1818,7 +1837,6 @@ Return strict JSON only:
       const hay = `${titleLower} ${labelCatLower}`;
       let score = 0;
 
-      // Prioritize Artist & Title tokens directly against the Discogs release title
       const artistTokens = meta?.artist ? tokenizeQuery(meta.artist) : [];
       const titleTokens = meta?.title ? tokenizeQuery(meta.title) : [];
       let artistHits = 0;
@@ -1847,7 +1865,6 @@ Return strict JSON only:
         const cleanMetaCat = meta.catno.toLowerCase().replace(/[^a-z0-9]/g, '');
         const cleanItemCat = item.catno.toLowerCase().replace(/[^a-z0-9]/g, '');
         if (cleanMetaCat.length >= 3 && (cleanItemCat === cleanMetaCat || cleanItemCat.includes(cleanMetaCat))) {
-          // Strong boost only when we don't have artist/title, or when artist/title also matched
           score += hasArtistAndTitle ? 4 : 10;
         }
       }
@@ -1882,7 +1899,7 @@ Return strict JSON only:
       const url = `https://api.discogs.com/database/search?${params.toString()}`;
       const res = await fetchWithTimeout(url, { signal }, 9000);
       if (!res.ok) {
-        if (res.status === 401) throw new Error('Discogs token invalid or missing.');
+        if (res.status === 401) throw new Error('Discogs token invalid or missing. Add your free Discogs token in API Keys.');
         if (res.status === 429) throw new Error('Discogs rate limit hit — wait a few seconds.');
         throw new Error(`Discogs HTTP ${res.status}`);
       }
@@ -1898,23 +1915,22 @@ Return strict JSON only:
 
       const token = getDiscogsToken();
       if (!token) {
-        countEl.textContent = 'Token Needed';
+        countEl.textContent = 'Token needed';
         container.innerHTML = `
           <div class="rounded-xl bg-zinc-950 border border-amber-500/30 p-4 text-xs text-zinc-300 space-y-2">
-            <p>Add your free <strong>Discogs Personal Access Token</strong> in <strong>API Keys</strong> to load exact pressings, tracklists, and YouTube App links.</p>
-            <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 text-zinc-950 font-bold text-xs">Open API Keys</button>
+            <p>Add your free <strong>Discogs Personal Access Token</strong> in <strong>API Keys</strong> to search pressings &amp; tracklists inside WaxDig.</p>
+            <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold">Open API Keys</button>
           </div>
         `;
-        return { count: 0, error: '' };
+        return { count: 0, error: 'Discogs token missing' };
       }
 
       try {
         const meta = lastScanMeta;
         const candidates = [];
         const seenIds = new Set();
-
         const addUnique = (arr) => {
-          for (const item of arr || []) {
+          for (const item of (arr || [])) {
             if (item && item.id && !seenIds.has(item.id)) {
               seenIds.add(item.id);
               candidates.push(item);
@@ -1922,16 +1938,40 @@ Return strict JSON only:
           }
         };
 
-        // Run Artist+Title / Artist+Track searches FIRST (in parallel) so a wrong catno never blocks them
+        // Normalize "Various Artists" / "V/A" -> "Various" so Discogs' strict AND-search never chokes on "Artists"
+        const normQuery = normalizeDiscogsQuery(query);
+        const titleWithoutVarious = stripCompilationPrefix(query);
+        const isCompMeta = meta?.artist ? isCompilationArtist(meta.artist) : false;
+        const normArtist = isCompMeta ? 'Various' : (meta?.artist || '').trim();
+
+        // Run Artist+Title / Artist+Track + normalized query searches in parallel first
         const primaryCalls = [];
-        if (meta?.artist && meta?.title) {
-          primaryCalls.push(fetchDiscogsApi({ artist: meta.artist, release_title: meta.title }, signal).catch(() => []));
-          primaryCalls.push(fetchDiscogsApi({ artist: meta.artist, track: meta.title }, signal).catch(() => []));
+        if (normArtist && meta?.title) {
+          primaryCalls.push(fetchDiscogsApi({ artist: normArtist, release_title: meta.title }, signal).catch(() => []));
+          if (isCompMeta) {
+            primaryCalls.push(fetchDiscogsApi({ release_title: meta.title }, signal).catch(() => []));
+          } else {
+            primaryCalls.push(fetchDiscogsApi({ artist: normArtist, track: meta.title }, signal).catch(() => []));
+          }
         }
-        primaryCalls.push(fetchDiscogsApi({ q: query }, signal).catch(() => []));
+        primaryCalls.push(fetchDiscogsApi({ q: normQuery }, signal).catch(() => []));
+        if (titleWithoutVarious && titleWithoutVarious.toLowerCase() !== normQuery.toLowerCase()) {
+          primaryCalls.push(fetchDiscogsApi({ q: titleWithoutVarious }, signal).catch(() => []));
+        }
 
         const primaryResults = await Promise.all(primaryCalls);
         primaryResults.forEach(addUnique);
+
+        // Smart fallback if Discogs' strict AND-search returned 0 hits on the full phrase
+        if (candidates.length === 0 && meta?.title) {
+          addUnique(await fetchDiscogsApi({ q: meta.title }, signal).catch(() => []));
+        }
+        if (candidates.length === 0) {
+          const coreWords = tokenizeQuery(titleWithoutVarious || normQuery).filter(w => w !== 'various');
+          if (coreWords.length >= 2) {
+            addUnique(await fetchDiscogsApi({ q: coreWords.join(' ') }, signal).catch(() => []));
+          }
+        }
 
         // Only fall back to barcode/catno if Artist+Title + query didn't already find strong matches
         if (candidates.length < 3 && meta?.barcode && meta.barcode.length >= 8) {
@@ -1944,10 +1984,11 @@ Return strict JSON only:
         if (runId !== activeScoutRunId) return { count: 0, error: '' };
 
         // Strict relevance filter so unrelated pressings are dropped
-        const queryTokens = tokenizeQuery(query);
-        const hasArtistAndTitle = Boolean(meta?.artist && meta?.title);
+        const queryTokens = tokenizeQuery(normQuery);
+        const hasArtistAndTitle = Boolean(normArtist && meta?.title);
+        const scoredMeta = meta ? { ...meta, artist: normArtist } : null;
         const scored = candidates
-          .map(item => ({ item, ...scoreDiscogsResult(item, queryTokens, meta) }))
+          .map(item => ({ item, ...scoreDiscogsResult(item, queryTokens, scoredMeta) }))
           .filter(x => {
             if (x.score < 0) return false;
             if (hasArtistAndTitle) return x.artistHits >= 1 || x.titleHits >= 1;
@@ -1971,13 +2012,12 @@ Return strict JSON only:
           return { count: 0, error: '' };
         }
 
-        // Light up Discogs green dot with the top match
         if (scored[0]?.uri) {
           markStoreMatch('discogs', `https://www.discogs.com${scored[0].uri}`, query);
         }
 
         countEl.textContent = `${scored.length} match${scored.length > 1 ? 'es' : ''}`;
-        container.innerHTML = scored.map((rel, idx) => {
+        container.innerHTML = scored.map(rel => {
           const thumb = rel.thumb || `https://placehold.co/80x80/18181b/f59e0b?text=VINYL`;
           const labelStr = (rel.label || [])[0] || 'Unknown Label';
           const formatStr = (rel.format || []).slice(0, 2).join(', ');
@@ -2012,7 +2052,6 @@ Return strict JSON only:
           `;
         }).join('');
 
-        // Auto-expand the #1 match so tracklist & YouTube App buttons appear immediately
         if (scored[0]?.id) {
           loadDiscogsReleaseAudio(scored[0].id, `rel-audio-${scored[0].id}`);
         }
@@ -2289,7 +2328,6 @@ Return strict JSON only:
       const grid = document.getElementById('store-links-grid');
       if (!grid) return;
 
-      // Float matched stores (with green dots) to the top, keeping Google Web Search easy to reach
       const sorted = [...STORE_CATALOG].sort((a, b) => {
         const am = storeMatches[a.id] ? 1 : 0;
         const bm = storeMatches[b.id] ? 1 : 0;
@@ -2439,7 +2477,6 @@ Return strict JSON only:
       if (btn) btn.classList.remove('hidden');
     });
 
-    // Global paste support (Cmd/Ctrl+V screenshots)
     window.addEventListener('paste', async (e) => {
       const items = e.clipboardData?.items || [];
       for (const item of items) {
@@ -2455,7 +2492,6 @@ Return strict JSON only:
       }
     });
 
-    // Resume live camera gracefully when returning from YouTube (never force-teardown)
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         const video = document.getElementById('live-video');
