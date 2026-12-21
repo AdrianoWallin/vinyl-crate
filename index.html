@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.17</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.18</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -1394,12 +1394,15 @@
             : 'Inspect everything visible at once: center label text, cover art, catalog numbers, label logos, and barcodes.';
 
       const prompt = isVisualArtOnly
-        ? `You are a vinyl record expert. Identify this album/single cover art ONLY if you are genuinely confident you recognize it. STRICT ANTI-HALLUCINATION RULE: If it is an obscure or generic artwork-only label/sleeve you do not recognize with high certainty, do NOT guess or invent a record—set "confidence": "none" and leave query empty. Return JSON: {"artist":"","title":"","label":"","catno":"","barcode":"","query":"","phrases":[],"confidence":"high|medium|none","reason":""}`
+        ? `You are a vinyl record expert. Identify this album/single cover art ONLY if you are genuinely confident you recognize it. STRICT ANTI-HALLUCINATION RULE: If it is an obscure or generic artwork-only label/sleeve you do not recognize with high certainty, do NOT guess or invent a record—set "confidence": "none" and leave query empty. NEVER guess a catalog number from memory; only fill "catno" if those exact characters are visibly printed in the image. Return JSON: {"artist":"","title":"","label":"","catno":"","barcode":"","query":"","phrases":[],"confidence":"high|medium|none","reason":""}`
         : `You are an expert underground vinyl record scanner. ${modeHint}
 Strip useless rim/format noise like "33 RPM", "45 RPM", "STEREO", "SIDE A", "ALL RIGHTS RESERVED", "MADE IN", "BIEM/STEMRA".
-STRICT ANTI-HALLUCINATION RULE: If the image has NO readable text/catalog/barcode AND is artwork you do not recognize with high certainty, do NOT guess a random record! Instead set "confidence": "none", "query": "", and explain in "reason".
+STRICT RULES:
+1. NEVER guess or recall a catalog number ("catno") or barcode from memory—ONLY include "catno" or "barcode" if those exact characters are visibly printed and legible in the image! Leave them "" if not clearly printed.
+2. If you have Artist and Title, set "query" to ONLY "Artist Title" (keep it clean; do NOT append label or catalog number to "query").
+3. ANTI-HALLUCINATION: If the image has NO readable text/catalog/barcode AND is artwork you do not recognize with high certainty, do NOT guess a random record—set "confidence": "none", "query": "", and explain in "reason".
 Return strict JSON only:
-{"artist":"","title":"","label":"","catno":"","barcode":"","query":"best concise search string","phrases":["short useful clue phrases"],"confidence":"high|medium|low|none","reason":"brief note"}`;
+{"artist":"","title":"","label":"","catno":"","barcode":"","query":"clean Artist Title (or catno/label if no artist/title)","phrases":["short useful clue phrases"],"confidence":"high|medium|low|none","reason":"brief note"}`;
 
       try {
         const rawText = await callGeminiVision(lastUploadedBase64, lastUploadedMime, prompt);
@@ -1407,7 +1410,8 @@ Return strict JSON only:
         const parsed = JSON.parse(cleaned);
 
         const confidence = (parsed.confidence || '').toLowerCase();
-        const bestQuery = (parsed.query || [parsed.artist, parsed.title, parsed.catno].filter(Boolean).join(' ') || parsed.barcode || '').trim();
+        const artistTitle = [parsed.artist, parsed.title].map(s => (s || '').trim()).filter(Boolean).join(' ');
+        const bestQuery = (artistTitle || parsed.query || [parsed.label, parsed.catno].filter(Boolean).join(' ') || parsed.barcode || '').trim();
         lastScanMeta = {
           artist: (parsed.artist || '').trim(),
           title: (parsed.title || '').trim(),
@@ -1809,14 +1813,49 @@ Return strict JSON only:
     }
 
     function scoreDiscogsResult(item, queryTokens, meta) {
-      const hay = `${item.title || ''} ${(item.label || []).join(' ')} ${item.catno || ''} ${(item.barcode || []).join(' ')}`.toLowerCase();
+      const titleLower = (item.title || '').toLowerCase();
+      const labelCatLower = `${(item.label || []).join(' ')} ${item.catno || ''} ${(item.barcode || []).join(' ')}`.toLowerCase();
+      const hay = `${titleLower} ${labelCatLower}`;
       let score = 0;
+
+      // Prioritize Artist & Title tokens directly against the Discogs release title
+      const artistTokens = meta?.artist ? tokenizeQuery(meta.artist) : [];
+      const titleTokens = meta?.title ? tokenizeQuery(meta.title) : [];
+      let artistHits = 0;
+      let titleHits = 0;
+
+      for (const t of artistTokens) {
+        if (titleLower.includes(t)) {
+          artistHits++;
+          score += 7;
+        }
+      }
+      for (const t of titleTokens) {
+        if (titleLower.includes(t)) {
+          titleHits++;
+          score += 6;
+        }
+      }
+
+      // If we know the Artist & Title, NEVER let a wrong-artist pressing pass just because catno/label matched
+      const hasArtistAndTitle = artistTokens.length > 0 && titleTokens.length > 0;
+      if (hasArtistAndTitle && artistHits === 0 && titleHits === 0) {
+        return { score: -1, matchedTokens: 0, ratio: 0, artistHits: 0, titleHits: 0 };
+      }
 
       if (meta?.catno && item.catno) {
         const cleanMetaCat = meta.catno.toLowerCase().replace(/[^a-z0-9]/g, '');
         const cleanItemCat = item.catno.toLowerCase().replace(/[^a-z0-9]/g, '');
         if (cleanMetaCat.length >= 3 && (cleanItemCat === cleanMetaCat || cleanItemCat.includes(cleanMetaCat))) {
-          score += 10;
+          // Strong boost only when we don't have artist/title, or when artist/title also matched
+          score += hasArtistAndTitle ? 4 : 10;
+        }
+      }
+
+      if (meta?.label) {
+        const labelTokens = tokenizeQuery(meta.label);
+        for (const lt of labelTokens) {
+          if (labelCatLower.includes(lt)) score += 2;
         }
       }
 
@@ -1833,7 +1872,7 @@ Return strict JSON only:
       }
 
       const ratio = queryTokens.length ? matchedTokens / queryTokens.length : 0;
-      return { score, matchedTokens, ratio };
+      return { score, matchedTokens, ratio, artistHits, titleHits };
     }
 
     async function fetchDiscogsApi(paramsObj, signal) {
@@ -1883,29 +1922,37 @@ Return strict JSON only:
           }
         };
 
-        // Pass 1: Structured catno or barcode if scanned
-        if (meta?.barcode && meta.barcode.length >= 8) {
-          addUnique(await fetchDiscogsApi({ barcode: meta.barcode }, signal));
+        // Run Artist+Title / Artist+Track searches FIRST (in parallel) so a wrong catno never blocks them
+        const primaryCalls = [];
+        if (meta?.artist && meta?.title) {
+          primaryCalls.push(fetchDiscogsApi({ artist: meta.artist, release_title: meta.title }, signal).catch(() => []));
+          primaryCalls.push(fetchDiscogsApi({ artist: meta.artist, track: meta.title }, signal).catch(() => []));
         }
-        if (meta?.catno && meta.catno.length >= 3 && candidates.length < 3) {
-          addUnique(await fetchDiscogsApi({ catno: meta.catno }, signal));
+        primaryCalls.push(fetchDiscogsApi({ q: query }, signal).catch(() => []));
+
+        const primaryResults = await Promise.all(primaryCalls);
+        primaryResults.forEach(addUnique);
+
+        // Only fall back to barcode/catno if Artist+Title + query didn't already find strong matches
+        if (candidates.length < 3 && meta?.barcode && meta.barcode.length >= 8) {
+          addUnique(await fetchDiscogsApi({ barcode: meta.barcode }, signal).catch(() => []));
         }
-        // Pass 2: Structured artist + release_title if scanned
-        if (meta?.artist && meta?.title && candidates.length < 4) {
-          addUnique(await fetchDiscogsApi({ artist: meta.artist, release_title: meta.title }, signal));
-        }
-        // Pass 3: Clean full query
-        if (candidates.length < 5) {
-          addUnique(await fetchDiscogsApi({ q: query }, signal));
+        if (candidates.length < 3 && meta?.catno && meta.catno.length >= 3) {
+          addUnique(await fetchDiscogsApi({ catno: meta.catno }, signal).catch(() => []));
         }
 
         if (runId !== activeScoutRunId) return { count: 0, error: '' };
 
         // Strict relevance filter so unrelated pressings are dropped
         const queryTokens = tokenizeQuery(query);
+        const hasArtistAndTitle = Boolean(meta?.artist && meta?.title);
         const scored = candidates
           .map(item => ({ item, ...scoreDiscogsResult(item, queryTokens, meta) }))
-          .filter(x => x.score >= 10 || (queryTokens.length <= 2 ? x.matchedTokens >= 1 : x.ratio >= 0.4))
+          .filter(x => {
+            if (x.score < 0) return false;
+            if (hasArtistAndTitle) return x.artistHits >= 1 || x.titleHits >= 1;
+            return x.score >= 10 || (queryTokens.length <= 2 ? x.matchedTokens >= 1 : x.ratio >= 0.4);
+          })
           .sort((a, b) => b.score - a.score)
           .slice(0, 5)
           .map(x => x.item);
