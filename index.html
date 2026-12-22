@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.22</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.23</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -1875,4 +1875,685 @@ Return strict JSON only:
     }
 
     async function fetchDiscogsApi(paramsObj, signal) {
-// ... existing code ... -->
+      const token = getDiscogsToken();
+      const params = new URLSearchParams();
+      Object.entries(paramsObj || {}).forEach(([k, v]) => {
+        if (v !== undefined && v !== null && String(v).trim() !== '') {
+          params.set(k, String(v).trim());
+        }
+      });
+      params.set('per_page', '10');
+      if (token) params.set('token', token);
+
+      const url = `https://api.discogs.com/database/search?${params.toString()}`;
+      const res = await fetchWithTimeout(url, {
+        headers: { 'Accept': 'application/json' },
+        signal
+      }, 8500);
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return {
+          ok: false,
+          status: res.status,
+          results: [],
+          error: data?.message || `Discogs HTTP ${res.status}`
+        };
+      }
+      return {
+        ok: true,
+        status: res.status,
+        results: Array.isArray(data?.results) ? data.results : [],
+        error: ''
+      };
+    }
+
+    async function searchDiscogsPressings(query, signal, runId) {
+      const resultsEl = document.getElementById('discogs-results');
+      const countEl = document.getElementById('discogs-count');
+      if (countEl) countEl.textContent = 'Searching...';
+      if (resultsEl) {
+        resultsEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-4 flex items-center gap-2.5 text-xs text-zinc-400">
+            <i class="fa-solid fa-circle-notch fa-spin text-amber-400"></i>
+            <span>Matching vinyl pressings on Discogs...</span>
+          </div>
+        `;
+      }
+
+      const token = getDiscogsToken();
+      if (!token) {
+        if (countEl) countEl.textContent = 'Token needed';
+        if (resultsEl) {
+          resultsEl.innerHTML = `
+            <div class="rounded-xl bg-zinc-950 border border-amber-500/30 p-4 space-y-2.5 text-xs text-zinc-300">
+              <p>Add your free <strong>Discogs Personal Access Token</strong> in <strong>API Keys</strong> to unlock instant pressing matches, tracklists, and YouTube App (Ad-Free) previews.</p>
+              <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs">Open API Keys</button>
+            </div>
+          `;
+        }
+        return { count: 0, error: '' };
+      }
+
+      try {
+        const meta = lastScanMeta;
+        const cleanNoComp = stripCompilationPrefix(query);
+        const normQ = normalizeDiscogsQuery(query);
+        const searchTasks = [];
+
+        const hasRealArtist = meta?.artist && !isCompilationArtist(meta.artist);
+        if (hasRealArtist && meta?.title) {
+          searchTasks.push({ params: { artist: meta.artist, release_title: meta.title, type: 'release' }, fromTrack: false });
+          searchTasks.push({ params: { artist: meta.artist, track: meta.title, type: 'release' }, fromTrack: true });
+        } else if (meta?.title) {
+          searchTasks.push({ params: { release_title: meta.title, type: 'release' }, fromTrack: false });
+        }
+
+        const primaryQ = cleanNoComp || normQ;
+        if (primaryQ) {
+          searchTasks.push({ params: { q: primaryQ, type: 'release' }, fromTrack: false });
+        }
+        if (meta?.catno) {
+          searchTasks.push({ params: { catno: meta.catno, type: 'release' }, fromTrack: false });
+        }
+        if (meta?.barcode) {
+          searchTasks.push({ params: { barcode: meta.barcode, type: 'release' }, fromTrack: false });
+        }
+
+        const responses = await Promise.all(
+          searchTasks.slice(0, 4).map(t =>
+            fetchDiscogsApi(t.params, signal)
+              .then(r => ({ ...r, fromTrack: t.fromTrack }))
+              .catch(err => ({ ok: false, status: 0, results: [], error: err?.message || 'Network error', fromTrack: t.fromTrack }))
+          )
+        );
+
+        if (runId !== activeScoutRunId) return { count: 0, error: '' };
+
+        let firstError = '';
+        const byId = new Map();
+        for (const resp of responses) {
+          if (!resp.ok && !firstError && resp.error && !/abort/i.test(resp.error)) {
+            firstError = resp.error;
+          }
+          for (const item of resp.results) {
+            if (!item || !item.id) continue;
+            const existing = byId.get(item.id);
+            if (!existing) {
+              byId.set(item.id, { ...item, _fromTrackSearch: Boolean(resp.fromTrack) });
+            } else if (resp.fromTrack) {
+              existing._fromTrackSearch = true;
+            }
+          }
+        }
+
+        const queryTokens = tokenizeQuery(primaryQ);
+        const scored = Array.from(byId.values())
+          .map(item => ({ item, eval: scoreDiscogsResult(item, queryTokens, meta) }))
+          .filter(x => {
+            if (x.eval.score <= 0) return false;
+            if (x.eval.catnoMatch) return true;
+            if (x.eval.artistHits > 0 || x.eval.titleHits > 0) return true;
+            if (queryTokens.length === 0) return true;
+            return x.eval.matchedTokens >= Math.min(2, queryTokens.length) || x.eval.ratio >= 0.5;
+          })
+          .sort((a, b) => b.eval.score - a.eval.score)
+          .slice(0, 5);
+
+        if (!scored.length) {
+          if (countEl) countEl.textContent = '0 relevant matches';
+          const googleUrl = `https://www.google.com/search?q=${encodeURIComponent(`${query} discogs vinyl`)}`;
+          if (resultsEl) {
+            resultsEl.innerHTML = `
+              <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-4 space-y-3 text-xs text-zinc-400">
+                <p>No closely matching Discogs pressings found for <strong class="text-white">"${escapeHtml(query)}"</strong> (unrelated noise was filtered out).</p>
+                <a href="${googleUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-300 font-bold text-xs transition">
+                  <i class="fa-brands fa-google"></i>
+                  <span>Search Google Web Instead</span>
+                </a>
+              </div>
+            `;
+          }
+          return { count: 0, error: byId.size === 0 ? firstError : '' };
+        }
+
+        const topItem = scored[0].item;
+        const topUrl = topItem.uri
+          ? (topItem.uri.startsWith('http') ? topItem.uri : `https://www.discogs.com${topItem.uri}`)
+          : `https://www.discogs.com/release/${topItem.id}`;
+        storeMatches['discogs'] = topUrl;
+        renderStoreLinks(query);
+
+        if (countEl) countEl.textContent = `${scored.length} match${scored.length > 1 ? 'es' : ''}`;
+        if (resultsEl) {
+          resultsEl.innerHTML = scored.map(({ item }, idx) => {
+            const relUrl = item.uri
+              ? (item.uri.startsWith('http') ? item.uri : `https://www.discogs.com${item.uri}`)
+              : `https://www.discogs.com/release/${item.id}`;
+            const thumb = item.cover_image || item.thumb || '';
+            const labelStr = Array.isArray(item.label) ? item.label[0] : (item.label || '');
+            const catStr = item.catno || '';
+            const yearStr = item.year || '';
+            const fmtStr = Array.isArray(item.format) ? item.format.slice(0, 3).join(', ') : '';
+            const subLine = [labelStr, catStr, yearStr].filter(Boolean).join(' • ');
+            const panelId = `discogs-tracks-${item.id}-${idx}`;
+
+            return `
+              <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3.5 space-y-3">
+                <div class="flex items-start gap-3">
+                  <img
+                    src="${escapeHtml(thumb)}"
+                    alt=""
+                    onerror="this.src='https://placehold.co/96x96/18181b/f59e0b?text=VINYL'"
+                    class="w-16 h-16 rounded-lg object-cover bg-zinc-900 border border-zinc-800 shrink-0"
+                  />
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs sm:text-sm font-bold text-white leading-snug">${escapeHtml(item.title || 'Untitled Release')}</div>
+                    ${subLine ? `<div class="text-[11px] font-mono text-zinc-400 mt-1 truncate">${escapeHtml(subLine)}</div>` : ''}
+                    ${fmtStr ? `<div class="text-[11px] font-mono text-amber-400/90 mt-0.5 truncate">${escapeHtml(fmtStr)}</div>` : ''}
+                  </div>
+                  <div class="flex flex-col gap-1.5 shrink-0">
+                    <button
+                      type="button"
+                      id="btn-tracks-${panelId}"
+                      onclick="loadDiscogsReleaseAudio(${item.id}, '${panelId}', this)"
+                      class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-1.5 transition"
+                    >
+                      <i class="fa-solid fa-play text-[10px]"></i>
+                      <span>Tracks</span>
+                    </button>
+                    <a
+                      href="${escapeHtml(relUrl)}"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 font-semibold text-xs text-center transition"
+                    >
+                      Discogs &rarr;
+                    </a>
+                  </div>
+                </div>
+                <div id="${panelId}" class="hidden pt-2 border-t border-zinc-800/80 space-y-3"></div>
+              </div>
+            `;
+          }).join('');
+
+          // Auto-expand the #1 pressing match for instant tracklist + YouTube App (Ad-Free) links
+          const firstPanelId = `discogs-tracks-${scored[0].item.id}-0`;
+          const firstBtn = document.getElementById(`btn-tracks-${firstPanelId}`);
+          loadDiscogsReleaseAudio(scored[0].item.id, firstPanelId, firstBtn);
+        }
+
+        return { count: scored.length, error: '' };
+      } catch (err) {
+        if (err?.name === 'AbortError') return { count: 0, error: '' };
+        const msg = err?.message || 'Discogs search failed.';
+        if (countEl) countEl.textContent = 'Error';
+        if (resultsEl) {
+          resultsEl.innerHTML = `<div class="rounded-xl bg-red-950/40 border border-red-500/30 p-3 text-xs text-red-300">${escapeHtml(msg)}</div>`;
+        }
+        return { count: 0, error: msg };
+      }
+    }
+
+    function extractYouTubeId(url) {
+      if (!url) return '';
+      const m = String(url).match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/embed\/)([A-Za-z0-9_-]{11})/);
+      return m ? m[1] : '';
+    }
+
+    async function loadDiscogsReleaseAudio(releaseId, containerId, btnEl) {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      if (container.dataset.loaded === '1') {
+        container.classList.toggle('hidden');
+        return;
+      }
+
+      container.classList.remove('hidden');
+      container.innerHTML = `
+        <div class="flex items-center gap-2 text-xs text-zinc-400 py-1">
+          <i class="fa-solid fa-circle-notch fa-spin text-amber-400"></i>
+          <span>Loading tracklist &amp; YouTube previews...</span>
+        </div>
+      `;
+
+      try {
+        const token = getDiscogsToken();
+        const url = `https://api.discogs.com/releases/${releaseId}${token ? `?token=${encodeURIComponent(token)}` : ''}`;
+        const res = await fetchWithTimeout(url, { headers: { 'Accept': 'application/json' } }, 8500);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data?.message || `Discogs HTTP ${res.status}`);
+
+        const tracklist = Array.isArray(data.tracklist) ? data.tracklist.filter(t => t.type_ !== 'heading') : [];
+        const videos = Array.isArray(data.videos) ? data.videos.filter(v => extractYouTubeId(v.uri)) : [];
+
+        let html = '';
+
+        if (tracklist.length) {
+          html += `
+            <div class="space-y-1.5">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold">Tracklist</div>
+              <div class="divide-y divide-zinc-800/70 rounded-lg bg-zinc-900/60 border border-zinc-800/80 px-3">
+                ${tracklist.slice(0, 14).map(t => `
+                  <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
+                    <div class="flex items-center gap-2 min-w-0">
+                      <span class="font-mono text-[11px] text-amber-400 w-7 shrink-0">${escapeHtml(t.position || '•')}</span>
+                      <span class="text-zinc-200 truncate">${escapeHtml(t.title || '')}</span>
+                    </div>
+                    ${t.duration ? `<span class="font-mono text-[11px] text-zinc-500 shrink-0">${escapeHtml(t.duration)}</span>` : ''}
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }
+
+        if (videos.length) {
+          const shown = videos.slice(0, 5);
+          const firstYtUrl = `https://www.youtube.com/watch?v=${extractYouTubeId(shown[0].uri)}`;
+          storeMatches['youtube'] = firstYtUrl;
+          const currentQ = (document.getElementById('scout-query')?.value || '').trim();
+          if (currentQ) renderStoreLinks(currentQ);
+
+          html += `
+            <div class="space-y-2.5">
+              <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold">Track Previews (${shown.length} of ${videos.length})</div>
+              ${shown.map(v => {
+                const ytId = extractYouTubeId(v.uri);
+                const watchUrl = `https://www.youtube.com/watch?v=${ytId}`;
+                return `
+                  <div class="rounded-xl bg-zinc-900 border border-zinc-800 p-2.5 space-y-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-xs font-semibold text-zinc-200 truncate">${escapeHtml(v.title || 'Track Preview')}</span>
+                      <a
+                        href="${watchUrl}"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[11px] font-bold flex items-center gap-1.5 shrink-0 transition"
+                      >
+                        <i class="fa-brands fa-youtube"></i>
+                        <span>YouTube App (Ad-Free)</span>
+                      </a>
+                    </div>
+                    <div class="relative w-full aspect-video rounded-lg overflow-hidden bg-black">
+                      <iframe
+                        src="https://www.youtube-nocookie.com/embed/${ytId}"
+                        title="${escapeHtml(v.title || 'Track Preview')}"
+                        loading="lazy"
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowfullscreen
+                        class="w-full h-full border-0"
+                      ></iframe>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          html += `<div class="text-xs text-zinc-500 font-mono">No YouTube videos attached on this Discogs pressing. Check Instant Audio or Store Links below.</div>`;
+        }
+
+        container.innerHTML = html;
+        container.dataset.loaded = '1';
+      } catch (err) {
+        container.innerHTML = `<div class="text-xs text-red-400">Could not load tracklist: ${escapeHtml(err?.message || 'Network error')}</div>`;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // INSTANT IN-APP AUDIO STREAMS (APPLE MUSIC + DEEZER JSONP)
+    // -------------------------------------------------------------------------
+    function fetchDeezerJsonp(query, timeoutMs = 6000) {
+      return new Promise((resolve) => {
+        const cbName = `waxdig_dz_${Date.now()}_${Math.floor(Math.random() * 10000)}`;
+        let done = false;
+        const script = document.createElement('script');
+
+        const cleanup = () => {
+          if (script.parentNode) script.parentNode.removeChild(script);
+          try { delete window[cbName]; } catch (e) { window[cbName] = undefined; }
+        };
+
+        const timer = setTimeout(() => {
+          if (done) return;
+          done = true;
+          cleanup();
+          resolve([]);
+        }, timeoutMs);
+
+        window[cbName] = (data) => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          const tracks = Array.isArray(data?.data) ? data.data : [];
+          resolve(
+            tracks
+              .filter(t => t.preview)
+              .slice(0, 4)
+              .map(t => ({
+                source: 'Deezer',
+                title: t.title || '',
+                artist: t.artist?.name || '',
+                album: t.album?.title || '',
+                artwork: t.album?.cover_medium || t.album?.cover || '',
+                previewUrl: t.preview
+              }))
+          );
+        };
+
+        script.onerror = () => {
+          if (done) return;
+          done = true;
+          clearTimeout(timer);
+          cleanup();
+          resolve([]);
+        };
+
+        script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=5&output=jsonp&callback=${cbName}`;
+        document.body.appendChild(script);
+      });
+    }
+
+    async function fetchItunesPreviews(query, signal) {
+      try {
+        const url = `https://itunes.apple.com/search?term=${encodeURIComponent(query)}&media=music&limit=5`;
+        const res = await fetchWithTimeout(url, { signal }, 6500);
+        if (!res.ok) return [];
+        const data = await res.json().catch(() => ({}));
+        const results = Array.isArray(data?.results) ? data.results : [];
+        return results
+          .filter(t => t.previewUrl)
+          .slice(0, 4)
+          .map(t => ({
+            source: 'Apple Music',
+            title: t.trackName || '',
+            artist: t.artistName || '',
+            album: t.collectionName || '',
+            artwork: t.artworkUrl100 || '',
+            previewUrl: t.previewUrl
+          }));
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function searchInstantInAppAudio(query, signal, runId) {
+      const resultsEl = document.getElementById('inapp-audio-results');
+      const countEl = document.getElementById('inapp-audio-count');
+      if (countEl) countEl.textContent = 'Searching...';
+      if (resultsEl) {
+        resultsEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex items-center gap-2 text-xs text-zinc-400">
+            <i class="fa-solid fa-circle-notch fa-spin text-emerald-400"></i>
+            <span>Checking Apple Music &amp; Deezer 30-sec previews...</span>
+          </div>
+        `;
+      }
+
+      const cleanQ = stripCompilationPrefix(query) || query;
+      const [appleTracks, deezerTracks] = await Promise.all([
+        fetchItunesPreviews(cleanQ, signal),
+        fetchDeezerJsonp(cleanQ, 6000)
+      ]);
+
+      if (runId !== activeScoutRunId) return 0;
+
+      const combined = [];
+      const seen = new Set();
+      [...appleTracks, ...deezerTracks].forEach(t => {
+        const key = `${t.artist.toLowerCase()}::${t.title.toLowerCase()}`;
+        if (!seen.has(key) && t.previewUrl) {
+          seen.add(key);
+          combined.push(t);
+        }
+      });
+
+      const shown = combined.slice(0, 5);
+      if (countEl) countEl.textContent = `${shown.length} stream${shown.length === 1 ? '' : 's'}`;
+
+      if (!shown.length) {
+        if (resultsEl) {
+          resultsEl.innerHTML = `
+            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
+              No Apple Music or Deezer stream found (very common for vinyl-only underground pressings). Check Discogs tracks or Store Links below.
+            </div>
+          `;
+        }
+        return 0;
+      }
+
+      if (resultsEl) {
+        resultsEl.innerHTML = shown.map(t => `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 space-y-2">
+            <div class="flex items-center gap-3">
+              <img
+                src="${escapeHtml(t.artwork)}"
+                alt=""
+                onerror="this.src='https://placehold.co/64x64/18181b/10b981?text=AUDIO'"
+                class="w-11 h-11 rounded-lg object-cover bg-zinc-900 border border-zinc-800 shrink-0"
+              />
+              <div class="flex-1 min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(t.title)}</div>
+                <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(t.artist)}${t.album ? ' • ' + escapeHtml(t.album) : ''}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-md bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-300 shrink-0">${escapeHtml(t.source)}</span>
+            </div>
+            <audio controls preload="none" src="${escapeHtml(t.previewUrl)}" class="w-full h-8"></audio>
+          </div>
+        `).join('');
+      }
+
+      return shown.length;
+    }
+
+    // -------------------------------------------------------------------------
+    // WEB-WIDE PREVIEW LINK HUNTER (GEMINI SEARCH GROUNDING + QUOTA FALLBACK)
+    // -------------------------------------------------------------------------
+    const STORE_CATALOG = [
+      { id: 'discogs', name: 'Discogs', desc: 'Pressings & tracklists', icon: 'fa-solid fa-compact-disc text-amber-400', buildUrl: q => `https://www.discogs.com/search/?q=${encodeURIComponent(q)}&type=release`, hostMatch: /discogs\.com/i },
+      { id: 'youtube', name: 'YouTube', desc: 'Full vinyl rips & tracks', icon: 'fa-brands fa-youtube text-red-500', buildUrl: q => `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`, hostMatch: /youtube\.com|youtu\.be/i },
+      { id: 'google', name: 'Google Web Search', desc: 'Search entire web (no filters)', icon: 'fa-brands fa-google text-sky-400', buildUrl: q => `https://www.google.com/search?q=${encodeURIComponent(q + ' vinyl')}`, hostMatch: null },
+      { id: 'juno', name: 'Juno Records', desc: 'Full vinyl clip previews', icon: 'fa-solid fa-record-vinyl text-emerald-400', buildUrl: q => `https://www.juno.co.uk/search/?q[all][]=${encodeURIComponent(q)}`, hostMatch: /juno\.co\.uk/i },
+      { id: 'deejay', name: 'deejay.de', desc: 'House & techno vinyl snippets', icon: 'fa-solid fa-sliders text-orange-400', buildUrl: q => `https://www.deejay.de/m_All/sm_News/search_${encodeURIComponent(q)}`, hostMatch: /deejay\.de/i },
+      { id: 'bandcamp', name: 'Bandcamp', desc: 'Full-length underground streams', icon: 'fa-brands fa-bandcamp text-cyan-400', buildUrl: q => `https://bandcamp.com/search?q=${encodeURIComponent(q)}`, hostMatch: /bandcamp\.com/i },
+      { id: 'soundcloud', name: 'SoundCloud', desc: 'Clips, promos & label previews', icon: 'fa-brands fa-soundcloud text-orange-500', buildUrl: q => `https://soundcloud.com/search?q=${encodeURIComponent(q)}`, hostMatch: /soundcloud\.com/i },
+      { id: 'traxsource', name: 'Traxsource', desc: 'House & soulful digital clips', icon: 'fa-solid fa-wave-square text-sky-400', buildUrl: q => `https://www.traxsource.com/search?term=${encodeURIComponent(q)}`, hostMatch: /traxsource\.com/i },
+      { id: 'beatport', name: 'Beatport', desc: 'Club & electronic previews', icon: 'fa-solid fa-bolt text-lime-400', buildUrl: q => `https://www.beatport.com/search?q=${encodeURIComponent(q)}`, hostMatch: /beatport\.com/i },
+      { id: 'clone', name: 'Clone.nl', desc: 'Rotterdam underground vinyl', icon: 'fa-solid fa-disc-drive text-purple-400', buildUrl: q => `https://clone.nl/all/search/${encodeURIComponent(q)}`, hostMatch: /clone\.nl/i }
+    ];
+
+    function renderStoreLinks(query) {
+      const grid = document.getElementById('store-links-grid');
+      if (!grid) return;
+
+      grid.innerHTML = STORE_CATALOG.map(store => {
+        const matchedUrl = storeMatches[store.id] || '';
+        const href = matchedUrl || store.buildUrl(query);
+        const dotClass = matchedUrl
+          ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.9)]'
+          : 'bg-zinc-700';
+        const borderClass = matchedUrl
+          ? 'border-emerald-500/40 bg-emerald-950/20 hover:bg-emerald-950/35'
+          : 'border-zinc-800 bg-zinc-950 hover:bg-zinc-900';
+
+        return `
+          <a
+            href="${escapeHtml(href)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="rounded-xl border ${borderClass} p-3 flex items-center justify-between gap-2.5 transition"
+          >
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-2 h-2 rounded-full shrink-0 ${dotClass}"></span>
+              <i class="${store.icon} text-sm w-4 text-center shrink-0"></i>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-bold text-white truncate">${escapeHtml(store.name)}</span>
+                  ${matchedUrl ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 font-mono text-[9px] font-bold">MATCH</span>` : ''}
+                </div>
+                <div class="text-[11px] text-zinc-400 truncate">${matchedUrl ? 'Direct match link ready' : escapeHtml(store.desc)}</div>
+              </div>
+            </div>
+            <i class="fa-solid fa-arrow-up-right-from-square text-[11px] text-zinc-500 shrink-0"></i>
+          </a>
+        `;
+      }).join('');
+    }
+
+    async function huntWebPreviewLinks(explicitQuery, runId) {
+      const query = (explicitQuery || document.getElementById('scout-query')?.value || '').trim();
+      const resultsEl = document.getElementById('web-preview-results');
+      const btn = document.getElementById('btn-hunt-web-previews');
+      if (!query || !resultsEl) return;
+
+      const key = getGeminiKey();
+      if (!key) {
+        resultsEl.innerHTML = `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">Add your free Gemini API key in <strong>API Keys</strong> to run the Web-Wide Preview Hunter.</div>`;
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      resultsEl.innerHTML = `
+        <div class="rounded-xl bg-zinc-950 border border-sky-500/30 p-3 flex items-center gap-2 text-xs text-sky-300">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+          <span>Hunting direct audio links across Discogs, Juno, Bandcamp, SoundCloud &amp; Traxsource...</span>
+        </div>
+      `;
+
+      try {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FALLBACK_MODELS[0]}:generateContent?key=${encodeURIComponent(key)}`;
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [{
+                text: `Find direct official release or audio preview pages for the vinyl record "${query}" on Discogs, Juno Records, deejay.de, Bandcamp, SoundCloud, YouTube, Traxsource, Beatport, or Clone.nl. Briefly list the matching release name and label.`
+              }]
+            }],
+            tools: [{ google_search: {} }]
+          })
+        }, 12000);
+
+        const data = await res.json().catch(() => ({}));
+        if (runId && runId !== activeScoutRunId) return;
+
+        if (!res.ok) {
+          const errMsg = data?.error?.message || `HTTP ${res.status}`;
+          throw new Error(errMsg);
+        }
+
+        const candidate = data?.candidates?.[0];
+        const summaryText = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join(' ').trim() || '';
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const links = [];
+        const seenUrls = new Set();
+
+        chunks.forEach(c => {
+          const uri = c?.web?.uri;
+          const title = c?.web?.title || uri;
+          if (uri && !seenUrls.has(uri)) {
+            seenUrls.add(uri);
+            links.push({ uri, title });
+            STORE_CATALOG.forEach(store => {
+              if (store.hostMatch && store.hostMatch.test(uri) && !storeMatches[store.id]) {
+                storeMatches[store.id] = uri;
+              }
+            });
+          }
+        });
+
+        renderStoreLinks(query);
+
+        if (!links.length) {
+          resultsEl.innerHTML = `
+            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
+              ${summaryText ? escapeHtml(summaryText) : 'No direct web preview links returned. Try the Store Links below.'}
+            </div>
+          `;
+          return;
+        }
+
+        resultsEl.innerHTML = `
+          ${summaryText ? `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-300 leading-relaxed">${escapeHtml(summaryText.slice(0, 320))}</div>` : ''}
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            ${links.slice(0, 6).map(l => `
+              <a href="${escapeHtml(l.uri)}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-sky-500/30 p-2.5 flex items-center justify-between gap-2 text-xs transition">
+                <span class="text-sky-300 font-semibold truncate">${escapeHtml(l.title)}</span>
+                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-zinc-500 shrink-0"></i>
+              </a>
+            `).join('')}
+          </div>
+        `;
+      } catch (err) {
+        const msg = err?.message || 'Web hunt unavailable.';
+        const isQuota = /quota|429|limit|resource_exhausted/i.test(msg);
+        const gUrl = `https://www.google.com/search?q=${encodeURIComponent(query + ' vinyl audio')}`;
+        const jUrl = `https://www.juno.co.uk/search/?q[all][]=${encodeURIComponent(query)}`;
+        const bUrl = `https://bandcamp.com/search?q=${encodeURIComponent(query)}`;
+
+        resultsEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-amber-500/30 p-3.5 space-y-2.5 text-xs text-zinc-300">
+            <p class="text-amber-300 font-semibold">${isQuota ? 'Google AI Studio free tier limits live Search Grounding.' : escapeHtml(msg)}</p>
+            <p class="text-zinc-400">Jump straight to unlimited web results in 1 tap:</p>
+            <div class="flex flex-wrap gap-2">
+              <a href="${gUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-sky-300 font-bold">Google Web</a>
+              <a href="${jUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 font-bold">Juno Clips</a>
+              <a href="${bUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-cyan-300 font-bold">Bandcamp</a>
+            </div>
+          </div>
+        `;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // APP STARTUP & LIFECYCLE HOOKS
+    // -------------------------------------------------------------------------
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      const btn = document.getElementById('btn-native-pwa-install');
+      if (btn) btn.classList.remove('hidden');
+    });
+
+    window.addEventListener('paste', async (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            try {
+              const dataUrl = await resizeImageFileToDataUrl(file, 768);
+              processCapturedDataUrl(dataUrl);
+              showToast('Pasted screenshot!');
+            } catch (err) {}
+            break;
+          }
+        }
+      }
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        if (!isCameraStreamAlive()) {
+          startLiveCamera(false);
+        }
+      }
+    });
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      await hydrateKeysOnStartup();
+      renderSavedSearches();
+      updateHistoryCountBadge();
+      setFrameMode('all');
+      startLiveCamera(false);
+    });
+  </script>
+</body>
+</html>
