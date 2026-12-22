@@ -68,7 +68,7 @@
         <div class="min-w-0">
           <div class="flex items-center gap-1.5">
             <h1 class="text-base font-extrabold tracking-tight text-white leading-none">WaxDig</h1>
-            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.23</span>
+            <span class="px-1.5 py-0.5 rounded-md bg-zinc-800 border border-zinc-700 text-[10px] font-mono font-semibold text-amber-400 leading-none">v2.27</span>
           </div>
           <p class="text-[11px] font-mono text-zinc-400 mt-0.5 truncate">Underground House Vinyl Audio Scout</p>
         </div>
@@ -537,6 +537,32 @@
           </div>
 
           <div id="inapp-audio-results" class="space-y-2.5"></div>
+        </div>
+
+        <!-- AI 12" Vinyl & Repress Intel (Matches Track -> 12"/LP + Repress Plans) -->
+        <div class="rounded-2xl bg-zinc-900/90 border border-violet-500/35 p-4 sm:p-5 space-y-3.5 shadow-lg">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <div class="w-8 h-8 rounded-lg bg-violet-500/15 border border-violet-500/40 flex items-center justify-center text-violet-400 shrink-0">
+                <i class="fa-solid fa-wand-magic-sparkles text-xs"></i>
+              </div>
+              <div>
+                <h3 class="text-sm font-bold text-white leading-tight">12&quot; Vinyl &amp; Repress Intel (AI)</h3>
+                <p class="text-[11px] font-mono text-zinc-400">Parent 12&quot;/LP, original issue year, reissue dates &amp; repress plans</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onclick="checkVinylRepressIntel()"
+              id="btn-repress-intel"
+              class="px-3 py-1.5 rounded-lg bg-violet-500/20 hover:bg-violet-500/30 border border-violet-500/40 text-[11px] font-bold text-violet-300 flex items-center gap-1.5 transition"
+            >
+              <i class="fa-solid fa-record-vinyl"></i>
+              <span>Check 12&quot; &amp; Represses</span>
+            </button>
+          </div>
+
+          <div id="repress-intel-results" class="space-y-2.5"></div>
         </div>
 
         <!-- AI Live Web Preview Link Hunter -->
@@ -1731,6 +1757,19 @@ Return strict JSON only:
       document.getElementById('hub-query-title').textContent = `"${query}"`;
       renderStoreLinks(query);
 
+      const googleRepressUrl = `https://www.google.com/search?q=${encodeURIComponent(query + ' 12 inch vinyl LP pressing repress plans')}`;
+      const repressEl = document.getElementById('repress-intel-results');
+      if (repressEl) {
+        repressEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs text-zinc-400">
+            <span>Tap <strong class="text-violet-300">Check 12&quot; &amp; Represses</strong> to ask Gemini AI which 12&quot;/LP contains this track and if a repress is planned.</span>
+            <a href="${googleRepressUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-violet-300 font-bold text-[11px] text-center shrink-0 transition">
+              Ask Google &rarr;
+            </a>
+          </div>
+        `;
+      }
+
       document.getElementById('web-preview-results').innerHTML = `
         <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
           Tap <strong>Hunt Web &amp; Green Dots</strong> above to scan Juno, Bandcamp, SoundCloud &amp; Traxsource on demand (auto-runs if Discogs misses).
@@ -2423,72 +2462,71 @@ Return strict JSON only:
         </div>
       `;
 
+      const prompt = `Find direct web pages where someone can listen to or inspect this vinyl record or track: "${query}".
+Prioritize Discogs, Juno Records, deejay.de, Bandcamp, SoundCloud, Traxsource, Beatport, Clone.nl, and YouTube.
+Give a brief 1-2 sentence summary of what pressing/release you found.`;
+
       try {
         const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FALLBACK_MODELS[0]}:generateContent?key=${encodeURIComponent(key)}`;
         const res = await fetchWithTimeout(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            contents: [{
-              parts: [{
-                text: `Find direct official release or audio preview pages for the vinyl record "${query}" on Discogs, Juno Records, deejay.de, Bandcamp, SoundCloud, YouTube, Traxsource, Beatport, or Clone.nl. Briefly list the matching release name and label.`
-              }]
-            }],
-            tools: [{ google_search: {} }]
+            contents: [{ parts: [{ text: prompt }] }],
+            tools: [{ google_search: {} }],
+            generationConfig: { temperature: 0.2 }
           })
         }, 12000);
 
         const data = await res.json().catch(() => ({}));
-        if (runId && runId !== activeScoutRunId) return;
-
         if (!res.ok) {
-          const errMsg = data?.error?.message || `HTTP ${res.status}`;
-          throw new Error(errMsg);
+          throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
         }
+
+        if (runId && runId !== activeScoutRunId) return;
 
         const candidate = data?.candidates?.[0];
         const summaryText = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join(' ').trim() || '';
         const chunks = candidate?.groundingMetadata?.groundingChunks || [];
         const links = [];
-        const seenUrls = new Set();
+        const seenLinks = new Set();
 
         chunks.forEach(c => {
           const uri = c?.web?.uri;
           const title = c?.web?.title || uri;
-          if (uri && !seenUrls.has(uri)) {
-            seenUrls.add(uri);
+          if (uri && !seenLinks.has(uri)) {
+            seenLinks.add(uri);
             links.push({ uri, title });
-            STORE_CATALOG.forEach(store => {
-              if (store.hostMatch && store.hostMatch.test(uri) && !storeMatches[store.id]) {
+            for (const store of STORE_CATALOG) {
+              if (store.hostMatch && !storeMatches[store.id] && store.hostMatch.test(uri)) {
                 storeMatches[store.id] = uri;
               }
-            });
+            }
           }
         });
 
         renderStoreLinks(query);
 
-        if (!links.length) {
-          resultsEl.innerHTML = `
-            <div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">
-              ${summaryText ? escapeHtml(summaryText) : 'No direct web preview links returned. Try the Store Links below.'}
-            </div>
-          `;
+        if (!links.length && !summaryText) {
+          resultsEl.innerHTML = `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-400">No direct web preview links returned for "${escapeHtml(query)}". Try the Store Links below.</div>`;
           return;
         }
 
         resultsEl.innerHTML = `
           ${summaryText ? `<div class="rounded-xl bg-zinc-950 border border-zinc-800 p-3 text-xs text-zinc-300 leading-relaxed">${escapeHtml(summaryText.slice(0, 320))}</div>` : ''}
-          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            ${links.slice(0, 6).map(l => `
-              <a href="${escapeHtml(l.uri)}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-sky-500/30 p-2.5 flex items-center justify-between gap-2 text-xs transition">
-                <span class="text-sky-300 font-semibold truncate">${escapeHtml(l.title)}</span>
-                <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-zinc-500 shrink-0"></i>
-              </a>
-            `).join('')}
-          </div>
+          ${links.length ? `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${links.slice(0, 6).map(l => `
+                <a href="${escapeHtml(l.uri)}" target="_blank" rel="noopener noreferrer" class="rounded-xl bg-zinc-950 hover:bg-zinc-900 border border-sky-500/30 p-2.5 flex items-center justify-between gap-2 text-xs transition">
+                  <span class="text-sky-300 font-semibold truncate">${escapeHtml(l.title)}</span>
+                  <i class="fa-solid fa-arrow-up-right-from-square text-[10px] text-zinc-500 shrink-0"></i>
+                </a>
+              `).join('')}
+            </div>
+          ` : ''}
         `;
       } catch (err) {
+        if (runId && runId !== activeScoutRunId) return;
         const msg = err?.message || 'Web hunt unavailable.';
         const isQuota = /quota|429|limit|resource_exhausted/i.test(msg);
         const gUrl = `https://www.google.com/search?q=${encodeURIComponent(query + ' vinyl audio')}`;
@@ -2504,6 +2542,212 @@ Return strict JSON only:
               <a href="${jUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-emerald-300 font-bold">Juno Clips</a>
               <a href="${bUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-cyan-300 font-bold">Bandcamp</a>
             </div>
+          </div>
+        `;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    // -------------------------------------------------------------------------
+    // AI 12" VINYL & REPRESS INTEL (TRACK -> PARENT 12"/LP + REPRESS PLANS)
+    // -------------------------------------------------------------------------
+    function formatIntelBullets(items) {
+      if (!Array.isArray(items) || !items.length) {
+        return `<li class="text-zinc-500">None found.</li>`;
+      }
+      return items.map(item => `<li class="text-zinc-200 leading-relaxed">${escapeHtml(item)}</li>`).join('');
+    }
+
+    async function checkVinylRepressIntel(explicitQuery) {
+      const query = (explicitQuery || document.getElementById('scout-query')?.value || '').trim();
+      const resultsEl = document.getElementById('repress-intel-results');
+      const btn = document.getElementById('btn-repress-intel');
+      if (!query || !resultsEl) return;
+
+      const googleRepressUrl = `https://www.google.com/search?q=${encodeURIComponent(query + ' 12 inch vinyl LP pressing repress reissue plans')}`;
+      const key = getGeminiKey();
+      if (!key) {
+        resultsEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-violet-500/30 p-3.5 space-y-2.5 text-xs text-zinc-300">
+            <p>Add your free <strong>Gemini API key</strong> in <strong>API Keys</strong> to run in-app 12&quot; Vinyl &amp; Repress Intel, or check Google directly:</p>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" onclick="toggleApiModal()" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-bold">Open API Keys</button>
+              <a href="${googleRepressUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-violet-300 font-bold">Ask Google &rarr;</a>
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      resultsEl.innerHTML = `
+        <div class="rounded-xl bg-zinc-950 border border-violet-500/30 p-3.5 flex items-center gap-2.5 text-xs text-violet-300">
+          <i class="fa-solid fa-circle-notch fa-spin"></i>
+          <span>Checking 12&quot; / LP pressings, original issue year &amp; repress dates for "${escapeHtml(query)}"...</span>
+        </div>
+      `;
+
+      const prompt = `You are a knowledgeable vinyl record & underground electronic music specialist.
+The user searched for: "${query}".
+Answer like a concise vinyl crate-digging briefing with accurate date details:
+1. Original Issue & Date Info: State the original release year (and exact month/day if known), plus any notable past repress/reissue years or upcoming announced release/pre-order dates. Never fabricate dates—if exact dates are unknown, say so honestly.
+2. Matching 12" / EP / LP Pressings: Which 12" single, EP, compilation, or LP contains this track (Artist, Release Title, Label, Catalog # if known, Issue Year/Date, Format). If it is digital-only or unreleased on vinyl, state that clearly.
+3. Repress / Reissue Plans: Are there any announced represses, reissues, pre-orders, or recent restocks (with dates/years)? If none are known/announced, say so honestly.
+4. Related 12" Pressings / Remixes: Mention any notable alternate 12" pressings, remix 12"s, or white-label/promo cuts (with their release years if known).
+
+Return STRICT JSON only (no markdown fences):
+{
+  "vinylStatus": "12\\" / LP Available | Out of Print / Rare | Digital-Only / Unreleased | Unknown",
+  "originalIssue": "Original year / exact date (e.g. 1998 or May 14, 2009 — or Unknown)",
+  "dateTimeline": ["Key date facts: e.g. Original 12\\" issued: 1996", "First reissue / repress: 2018", "Upcoming repress / pre-order: none announced"],
+  "summary": "1-2 sentence plain-English overview answering whether there is a 12\\" or LP, original issue year, and any repress status.",
+  "pressings": ["Artist - Release Title (Label, Cat#, Year/Date, 12\\" / LP)"],
+  "repressPlans": "Concise update on any known repress, reissue, or pre-order plans with dates (or clearly state none announced).",
+  "related": ["Related 12\\" remix, compilation, or alternate pressing (Year)"]
+}`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_FALLBACK_MODELS[0]}:generateContent?key=${encodeURIComponent(key)}`;
+
+      const callIntelApi = async (useSearchGrounding) => {
+        const body = {
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: useSearchGrounding
+            ? { temperature: 0.2 }
+            : { temperature: 0.2, responseMimeType: 'application/json' }
+        };
+        if (useSearchGrounding) {
+          body.tools = [{ google_search: {} }];
+        }
+        const res = await fetchWithTimeout(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }, 14000);
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+        }
+        return data;
+      };
+
+      try {
+        let data = null;
+        let usedLiveWeb = true;
+        try {
+          data = await callIntelApi(true);
+        } catch (groundingErr) {
+          usedLiveWeb = false;
+          data = await callIntelApi(false);
+        }
+
+        const candidate = data?.candidates?.[0];
+        const rawText = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join('\n').trim() || '';
+        const stripped = rawText.replace(/^```json\s*/i, '').replace(/^```\s*/i, '').replace(/```$/i, '').trim();
+        const jsonMatch = stripped.match(/\{[\s\S]*\}/);
+        const cleaned = jsonMatch ? jsonMatch[0] : stripped;
+
+        let parsed = null;
+        try {
+          parsed = JSON.parse(cleaned);
+        } catch (parseErr) {
+          parsed = {
+            vinylStatus: 'AI Briefing',
+            originalIssue: '',
+            dateTimeline: [],
+            summary: stripped || 'No details returned.',
+            pressings: [],
+            repressPlans: '',
+            related: []
+          };
+        }
+
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sources = [];
+        const seenSrc = new Set();
+        chunks.forEach(c => {
+          const uri = c?.web?.uri;
+          const title = c?.web?.title || uri;
+          if (uri && !seenSrc.has(uri)) {
+            seenSrc.add(uri);
+            sources.push({ uri, title });
+          }
+        });
+
+        const modeBadge = usedLiveWeb
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 font-mono text-[10px] font-bold">LIVE WEB + AI</span>`
+          : `<span class="px-2 py-0.5 rounded bg-amber-500/20 border border-amber-500/40 text-amber-300 font-mono text-[10px] font-bold">AI KNOWLEDGE</span>`;
+
+        resultsEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-violet-500/30 p-3.5 space-y-3 text-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-violet-500/20 border border-violet-500/40 text-violet-200 font-mono text-[10px] font-bold uppercase">${escapeHtml(parsed.vinylStatus || 'Vinyl Intel')}</span>
+                ${parsed.originalIssue ? `<span class="px-2 py-0.5 rounded bg-zinc-800 border border-zinc-700 text-amber-300 font-mono text-[10px] font-bold"><i class="fa-regular fa-calendar mr-1"></i>Orig: ${escapeHtml(parsed.originalIssue)}</span>` : ''}
+              </div>
+              ${modeBadge}
+            </div>
+
+            ${parsed.summary ? `<p class="text-zinc-200 leading-relaxed">${escapeHtml(parsed.summary)}</p>` : ''}
+
+            ${Array.isArray(parsed.dateTimeline) && parsed.dateTimeline.length ? `
+              <div class="rounded-lg bg-zinc-900/80 border border-zinc-800 p-2.5 space-y-1">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-emerald-400 font-bold">Original Issue &amp; Release Dates</div>
+                <ul class="list-disc list-inside space-y-1">${formatIntelBullets(parsed.dateTimeline)}</ul>
+              </div>
+            ` : ''}
+
+            ${Array.isArray(parsed.pressings) && parsed.pressings.length ? `
+              <div class="space-y-1">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-violet-400 font-bold">Matching 12&quot; / LP Pressings</div>
+                <ul class="list-disc list-inside space-y-1">${formatIntelBullets(parsed.pressings)}</ul>
+              </div>
+            ` : ''}
+
+            ${parsed.repressPlans ? `
+              <div class="rounded-lg bg-zinc-900/80 border border-zinc-800 p-2.5 space-y-1">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold">Repress &amp; Reissue Plans</div>
+                <p class="text-zinc-300 leading-relaxed">${escapeHtml(parsed.repressPlans)}</p>
+              </div>
+            ` : ''}
+
+            ${Array.isArray(parsed.related) && parsed.related.length ? `
+              <div class="space-y-1">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-sky-400 font-bold">Related 12&quot; Cuts &amp; Remixes</div>
+                <ul class="list-disc list-inside space-y-1">${formatIntelBullets(parsed.related)}</ul>
+              </div>
+            ` : ''}
+
+            ${sources.length ? `
+              <div class="pt-2 border-t border-zinc-800 space-y-1.5">
+                <div class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 font-bold">Sources</div>
+                <div class="flex flex-wrap gap-1.5">
+                  ${sources.slice(0, 5).map(s => `
+                    <a href="${escapeHtml(s.uri)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-[11px] text-sky-300 truncate max-w-[220px]">
+                      ${escapeHtml(s.title)} &rarr;
+                    </a>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="pt-2 border-t border-zinc-800 flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-mono text-zinc-500">Want live pre-order chatter?</span>
+              <a href="${googleRepressUrl}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-violet-300 font-bold text-[11px] flex items-center gap-1.5 transition">
+                <i class="fa-brands fa-google"></i>
+                <span>Open Google Repress Search</span>
+              </a>
+            </div>
+          </div>
+        `;
+      } catch (err) {
+        resultsEl.innerHTML = `
+          <div class="rounded-xl bg-zinc-950 border border-red-500/30 p-3.5 space-y-2.5 text-xs text-zinc-300">
+            <p class="text-red-300 font-semibold">${escapeHtml(err?.message || 'Could not fetch vinyl intel.')}</p>
+            <a href="${googleRepressUrl}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-violet-300 font-bold">
+              <i class="fa-brands fa-google"></i>
+              <span>Ask Google Directly &rarr;</span>
+            </a>
           </div>
         `;
       } finally {
